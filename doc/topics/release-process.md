@@ -45,8 +45,6 @@ npm run publish-docs [-- --dry-run]
 
 ## Release Coordinator
 
-Dates are the first U.S. business day of each month, excluding weekends and observed federal holidays.
-
 | Date      | User             |
 | --------- | ---------------- |
 | 1/4/2027  | `@j9liu`         |
