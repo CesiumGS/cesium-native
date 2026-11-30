@@ -6,7 +6,6 @@
 #include <CesiumAsync/Future.h>
 #include <CesiumAsync/IAssetAccessor.h>
 #include <CesiumGeospatial/Cartographic.h>
-#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <CesiumNativeTests/FileAccessor.h>
 #include <CesiumNativeTests/SimpleTaskProcessor.h>
 #include <CesiumUtility/Math.h>
@@ -38,8 +37,6 @@ TEST_CASE("Tileset height queries") {
   // to drop it onto terrain. The coordinates were then copied out of the globe
   // anchor, subtracting 0.5 from the height to account for "End" placing the
   // bottom of the cube on the surface instead of its center.
-
-  CesiumGltfConverters::registerAllConverterTypes();
 
   std::shared_ptr<IAssetAccessor> pAccessor =
       std::make_shared<CesiumNativeTests::FileAccessor>();

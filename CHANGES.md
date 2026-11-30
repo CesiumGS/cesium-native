@@ -1,5 +1,11 @@
 # Change Log
 
+### ? - ?
+
+##### Breaking Changes :mega:
+
+- `CesiumGltfConverters::registerAllConverterTypes` is now deprecated and no longer needs to be called. The built-in converters are registered automatically on first use of `GltfConverters`.
+
 ### v0.67.0 - 2026-12-01
 
 ##### Breaking Changes :mega:
