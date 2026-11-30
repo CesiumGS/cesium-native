@@ -1,4 +1,5 @@
-#include <Cesium3DTilesSelection/BoundingVolume.h>
+#include <Cesium3DTiles/BoundingVolume.h>
+#include <Cesium3DTilesSelection/GltfModifierState.h>
 #include <Cesium3DTilesSelection/IPrepareRendererResources.h>
 #include <Cesium3DTilesSelection/RasterMappedTo3DTile.h>
 #include <Cesium3DTilesSelection/Tile.h>
@@ -23,6 +24,7 @@
 #include <optional>
 #include <vector>
 
+using namespace Cesium3DTiles;
 using namespace Cesium3DTilesSelection;
 using namespace CesiumGeometry;
 using namespace CesiumGeospatial;
@@ -83,6 +85,28 @@ RasterOverlayTile::MoreDetailAvailable RasterMappedTo3DTile::update(
     Tile& tile) {
   CESIUM_ASSERT(this->_pLoadingTile != nullptr || this->_pReadyTile != nullptr);
 
+  auto const isTileUpToDate = [](Tile const& testedTile) {
+    const TileRenderContent* pRenderContent =
+        testedTile.getContent().getRenderContent();
+    return testedTile.getState() == TileLoadState::Done && pRenderContent &&
+           pRenderContent->getGltfModifierState() == GltfModifierState::Idle;
+  };
+
+  const auto attachReadyTile = [this, &prepareRendererResources, &tile]() {
+    this->_pReadyTile->loadInMainThread();
+
+    prepareRendererResources.attachRasterInMainThread(
+        tile,
+        this->getTextureCoordinateID(),
+        *this->_pReadyTile,
+        this->_pReadyTile->getRendererResources(),
+        this->getTranslation(),
+        this->getScale());
+
+    this->_state = this->_pLoadingTile ? AttachmentState::TemporarilyAttached
+                                       : AttachmentState::Attached;
+  };
+
   if (this->_reloading) {
     if (this->_pLoadingTile == nullptr ||
         this->_pLoadingTile->getState() ==
@@ -92,17 +116,31 @@ RasterOverlayTile::MoreDetailAvailable RasterMappedTo3DTile::update(
       this->_failedReloadGeneration = this->_reloadGeneration;
       this->_pLoadingTile = nullptr;
       this->_reloading = false;
-      this->_state = AttachmentState::Attached;
+      // If the ready tile was detached because the tile's content was replaced,
+      // the code below attaches it again.
+      if (this->_state != AttachmentState::Unattached) {
+        this->_state = AttachmentState::Attached;
+      }
     } else if (
         this->_pLoadingTile->getState() <
-        RasterOverlayTile::LoadState::Loaded) {
-      // Still loading. The ready tile stays attached in the meantime. Make sure
-      // a load that was throttled earlier gets started.
+            RasterOverlayTile::LoadState::Loaded ||
+        !isTileUpToDate(tile)) {
+      // Either the replacement is still loading, or it can't be attached yet
+      // because a GltfModifier is being applied to the tile. The ready tile
+      // stays attached in the meantime. Make sure a load that was throttled
+      // earlier gets started.
       this->loadThrottled();
-      return this->_pReadyTile && this->_pReadyTile->isMoreDetailAvailable() !=
-                                      RasterOverlayTile::MoreDetailAvailable::No
-                 ? RasterOverlayTile::MoreDetailAvailable::Yes
-                 : RasterOverlayTile::MoreDetailAvailable::No;
+
+      // The ready tile will have been detached if the tile's content was
+      // replaced.
+      if (this->_pReadyTile && this->_state == AttachmentState::Unattached &&
+          isTileUpToDate(tile)) {
+        attachReadyTile();
+      }
+
+      return this->_pReadyTile
+                 ? this->_pReadyTile->isMoreDetailAvailable()
+                 : RasterOverlayTile::MoreDetailAvailable::Unknown;
     } else {
       // The replacement is ready. The code below swaps it in for the ready
       // tile.
@@ -173,7 +211,8 @@ RasterOverlayTile::MoreDetailAvailable RasterMappedTo3DTile::update(
           *pTile,
           this->_pLoadingTile->getTileProvider().getOwner());
       if (pCandidate &&
-          pCandidate->getState() >= RasterOverlayTile::LoadState::Loaded) {
+          pCandidate->getState() >= RasterOverlayTile::LoadState::Loaded &&
+          isTileUpToDate(*pTile)) {
         break;
       }
       pTile = pTile->getParent();
@@ -181,7 +220,7 @@ RasterOverlayTile::MoreDetailAvailable RasterMappedTo3DTile::update(
 
     if (pCandidate &&
         pCandidate->getState() >= RasterOverlayTile::LoadState::Loaded &&
-        this->_pReadyTile != pCandidate) {
+        isTileUpToDate(*pTile) && this->_pReadyTile != pCandidate) {
       if (this->getState() != AttachmentState::Unattached) {
         prepareRendererResources.detachRasterInMainThread(
             tile,
@@ -210,19 +249,9 @@ RasterOverlayTile::MoreDetailAvailable RasterMappedTo3DTile::update(
 
   // Attach the ready tile if it's not already attached.
   if (this->_pReadyTile &&
-      this->getState() == RasterMappedTo3DTile::AttachmentState::Unattached) {
-    this->_pReadyTile->loadInMainThread();
-
-    prepareRendererResources.attachRasterInMainThread(
-        tile,
-        this->getTextureCoordinateID(),
-        *this->_pReadyTile,
-        this->_pReadyTile->getRendererResources(),
-        this->getTranslation(),
-        this->getScale());
-
-    this->_state = this->_pLoadingTile ? AttachmentState::TemporarilyAttached
-                                       : AttachmentState::Attached;
+      this->getState() == RasterMappedTo3DTile::AttachmentState::Unattached &&
+      isTileUpToDate(tile)) {
+    attachReadyTile();
   }
 
   CESIUM_ASSERT(this->_pLoadingTile != nullptr || this->_pReadyTile != nullptr);
@@ -241,7 +270,9 @@ RasterOverlayTile::MoreDetailAvailable RasterMappedTo3DTile::update(
 }
 
 bool RasterMappedTo3DTile::isMoreDetailAvailable() const noexcept {
-  return !_pLoadingTile && !_originalFailed && _pReadyTile &&
+  // While reloading, the ready tile is this tile's own, so it still determines
+  // whether more detail is available.
+  return (!_pLoadingTile || _reloading) && !_originalFailed && _pReadyTile &&
          _pReadyTile->isMoreDetailAvailable() ==
              RasterOverlayTile::MoreDetailAvailable::Yes;
 }
@@ -268,6 +299,82 @@ void RasterMappedTo3DTile::detachFromTile(
   }
 
   this->_state = AttachmentState::Unattached;
+}
+
+namespace {
+
+bool coversRectangle(
+    const RasterOverlayTile& overlayTile,
+    const Rectangle& rectangle) {
+  const Rectangle& overlayRectangle = overlayTile.getRectangle();
+  const glm::dvec2& pixels = overlayTile.getTargetScreenPixels();
+
+  // Allow the geometry to extend past the image by up to half a texel, so that
+  // numerical noise doesn't force an unnecessary reload of the imagery.
+  const double toleranceX =
+      pixels.x > 0.0 ? 0.5 * overlayRectangle.computeWidth() / pixels.x : 0.0;
+  const double toleranceY =
+      pixels.y > 0.0 ? 0.5 * overlayRectangle.computeHeight() / pixels.y : 0.0;
+
+  Rectangle allowedOverlayRectangle = Rectangle(
+      overlayRectangle.minimumX - toleranceX,
+      overlayRectangle.minimumY - toleranceY,
+      overlayRectangle.maximumX + toleranceX,
+      overlayRectangle.maximumY + toleranceY);
+
+  return allowedOverlayRectangle.fullyContains(rectangle);
+}
+
+} // namespace
+
+bool RasterMappedTo3DTile::prepareForReplacedContent(
+    const Tile& tile) noexcept {
+  RasterOverlayTile* pOwnTile =
+      this->_pLoadingTile ? this->_pLoadingTile.get() : this->_pReadyTile.get();
+  if (!pOwnTile) {
+    return false;
+  }
+
+  if (this->_reloading && this->_pReadyTile &&
+      pOwnTile->getState() == RasterOverlayTile::LoadState::Failed) {
+    // The reload failed, so `update` will go back to the ready tile. A failed
+    // tile's rectangle is empty, so it can't be used to check coverage.
+    pOwnTile = this->_pReadyTile.get();
+  }
+
+  if (pOwnTile->getState() == RasterOverlayTile::LoadState::Placeholder) {
+    // Placeholders are replaced with real tiles, using the tile's current
+    // content, by RasterOverlayCollection::updateTileOverlays.
+    return true;
+  }
+
+  const TileRenderContent* pRenderContent =
+      tile.getContent().getRenderContent();
+  if (!pRenderContent) {
+    return false;
+  }
+
+  const Rectangle* pRectangle =
+      pRenderContent->getRasterOverlayDetails()
+          .findRectangleForOverlayProjection(
+              pOwnTile->getTileProvider().getProjection());
+  if (!pRectangle || !coversRectangle(*pOwnTile, *pRectangle)) {
+    return false;
+  }
+
+  if (this->_pReadyTile) {
+    if (this->_pReadyTile->getState() == RasterOverlayTile::LoadState::Failed) {
+      // A failed tile is considered attached without ever being given to the
+      // renderer. See `update`.
+      if (!this->_pLoadingTile) {
+        this->_state = AttachmentState::Attached;
+      }
+    } else {
+      this->computeTranslationAndScale(tile);
+    }
+  }
+
+  return true;
 }
 
 bool RasterMappedTo3DTile::loadThrottled() noexcept {
@@ -347,14 +454,13 @@ bool RasterMappedTo3DTile::reloadIfInvalidated(
   this->_reloadGeneration = generation;
   this->_failedReloadGeneration.reset();
 
-  if ((replacingReadyTile || this->_reloading) &&
-      this->_state != AttachmentState::Unattached) {
-    // Keep showing the ready tile until the replacement has loaded. (If it's
-    // not attached, the normal loading path in `update` handles it.)
+  if (replacingReadyTile || this->_reloading) {
+    // Keep showing the ready tile until the replacement has loaded. If it was
+    // detached because the tile's content was replaced, `update` reattaches it.
     this->_reloading = true;
-    this->_state = AttachmentState::TemporarilyAttached;
-  } else {
-    this->_reloading = false;
+    if (this->_state != AttachmentState::Unattached) {
+      this->_state = AttachmentState::TemporarilyAttached;
+    }
   }
 
   this->loadThrottled();
