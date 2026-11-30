@@ -1,15 +1,16 @@
 #include "SimplePrepareRendererResource.h"
-#include "TestTilesetJsonLoader.h"
 #include "TilesetContentManager.h"
 #include "TilesetJsonLoader.h"
+#include "TilesetLoaderTestUtility.h"
 
-#include <Cesium3DTilesContent/registerAllTileContentTypes.h>
+#include <Cesium3DTiles/BoundingVolume.h>
+#include <Cesium3DTiles/TileRefine.h>
 #include <Cesium3DTilesSelection/GltfModifier.h>
 #include <Cesium3DTilesSelection/GltfModifierVersionExtension.h>
+#include <Cesium3DTilesSelection/RasterMappedTo3DTile.h>
 #include <Cesium3DTilesSelection/RasterOverlayCollection.h>
 #include <Cesium3DTilesSelection/Tile.h>
 #include <Cesium3DTilesSelection/TileLoadResult.h>
-#include <Cesium3DTilesSelection/TileRefine.h>
 #include <Cesium3DTilesSelection/TilesetContentLoader.h>
 #include <Cesium3DTilesSelection/TilesetExternals.h>
 #include <Cesium3DTilesSelection/TilesetOptions.h>
@@ -23,6 +24,7 @@
 #include <CesiumGeospatial/GeographicProjection.h>
 #include <CesiumGeospatial/GlobeRectangle.h>
 #include <CesiumGeospatial/Projection.h>
+#include <CesiumGeospatial/WebMercatorProjection.h>
 #include <CesiumGltf/Accessor.h>
 #include <CesiumGltf/AccessorView.h>
 #include <CesiumGltf/AccessorWriter.h>
@@ -33,6 +35,7 @@
 #include <CesiumGltf/Model.h>
 #include <CesiumGltf/Node.h>
 #include <CesiumGltf/Scene.h>
+#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <CesiumGltfReader/GltfReader.h>
 #include <CesiumImage/ImageAsset.h>
 #include <CesiumNativeTests/SimpleAssetAccessor.h>
@@ -76,6 +79,7 @@
 #include <vector>
 
 using namespace doctest;
+using namespace Cesium3DTiles;
 using namespace Cesium3DTilesSelection;
 using namespace CesiumGeospatial;
 using namespace CesiumGeometry;
@@ -84,7 +88,11 @@ using namespace CesiumNativeTests;
 using namespace CesiumRasterOverlays;
 
 namespace {
-std::filesystem::path testDataPath = Cesium3DTilesSelection_TEST_DATA_DIR;
+auto test3dTilesPath =
+    std::filesystem::path(Cesium3DTilesSelection_TEST_DATA_DIR) / "1.1";
+auto testTerrainPath =
+    std::filesystem::path(Cesium3DTilesSelection_TEST_DATA_DIR) /
+    "quantized-mesh";
 
 class SimpleTilesetContentLoader : public TilesetContentLoader {
 public:
@@ -349,7 +357,7 @@ CesiumGltf::Model createSparseMesh(const GlobeRectangle& rectangle) {
 } // namespace
 
 TEST_CASE("Test the manager can be initialized with correct loaders") {
-  Cesium3DTilesContent::registerAllTileContentTypes();
+  CesiumGltfConverters::registerAllConverterTypes();
 
   // create mock tileset externals
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
@@ -369,7 +377,7 @@ TEST_CASE("Test the manager can be initialized with correct loaders") {
     // create mock request
     pMockedAssetAccessor->mockCompletedRequests.insert(
         {"tileset.json",
-         createMockRequest(testDataPath / "Tileset" / "tileset.json")});
+         createMockRequest(test3dTilesPath / "Tileset" / "tileset.json")});
 
     // construct manager with tileset.json format
     IntrusivePointer<TilesetContentManager> pManager =
@@ -395,9 +403,7 @@ TEST_CASE("Test the manager can be initialized with correct loaders") {
     // create mock request
     pMockedAssetAccessor->mockCompletedRequests.insert(
         {"layer.json",
-         createMockRequest(
-             testDataPath / "CesiumTerrainTileJson" /
-             "QuantizedMesh.tile.json")});
+         createMockRequest(testTerrainPath / "QuantizedMesh.tile.json")});
 
     // construct manager with tileset.json format
     IntrusivePointer<TilesetContentManager> pManager =
@@ -426,9 +432,7 @@ TEST_CASE("Test the manager can be initialized with correct loaders") {
   SUBCASE("Initialize manager with wrong format") {
     pMockedAssetAccessor->mockCompletedRequests.insert(
         {"layer.json",
-         createMockRequest(
-             testDataPath / "CesiumTerrainTileJson" /
-             "WithAttribution.tile.json")});
+         createMockRequest(testTerrainPath / "WithAttribution.tile.json")});
 
     // construct manager with tileset.json format
     IntrusivePointer<TilesetContentManager> pManager =
@@ -447,7 +451,7 @@ TEST_CASE("Test the manager can be initialized with correct loaders") {
 }
 
 TEST_CASE("Test tile state machine") {
-  Cesium3DTilesContent::registerAllTileContentTypes();
+  CesiumGltfConverters::registerAllConverterTypes();
 
   // create mock tileset externals
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
@@ -923,7 +927,7 @@ TEST_CASE("Test tile state machine") {
 }
 
 TEST_CASE("Test the tileset content manager's post processing for gltf") {
-  Cesium3DTilesContent::registerAllTileContentTypes();
+  CesiumGltfConverters::registerAllConverterTypes();
 
   // create mock tileset externals
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
@@ -942,7 +946,7 @@ TEST_CASE("Test the tileset content manager's post processing for gltf") {
   SUBCASE("Resolve external buffers") {
     // create mock loader
     CesiumGltfReader::GltfReader gltfReader;
-    std::filesystem::path boxPath = testDataPath / "gltf" / "box";
+    std::filesystem::path boxPath = test3dTilesPath / "gltf" / "box";
     std::string fileName = (boxPath / "Box.gltf").string();
     std::vector<std::byte> gltfBoxFile = readFile(fileName);
     auto modelReadResult = gltfReader.readGltf(gltfBoxFile);
@@ -1046,7 +1050,7 @@ TEST_CASE("Test the tileset content manager's post processing for gltf") {
           "normal") {
     CesiumGltfReader::GltfReader gltfReader;
     std::vector<std::byte> gltfBoxFile =
-        readFile(testDataPath / "gltf" / "embedded_box" / "Box.glb");
+        readFile(test3dTilesPath / "gltf" / "embedded_box" / "Box.glb");
     auto modelReadResult = gltfReader.readGltf(gltfBoxFile);
     CHECK(modelReadResult.errors.empty());
     CHECK(modelReadResult.model);
@@ -1737,7 +1741,7 @@ TEST_CASE("Test the tileset content manager's post processing for gltf") {
   }
 
   SUBCASE("Resolve external images, with deduplication") {
-    std::filesystem::path dirPath(testDataPath / "SharedImages");
+    std::filesystem::path dirPath(test3dTilesPath / "SharedImages");
 
     // mock the requests for all files
     for (const auto& entry : std::filesystem::directory_iterator(dirPath)) {
@@ -1775,6 +1779,14 @@ TEST_CASE("Test the tileset content manager's post processing for gltf") {
 
     pManager->waitUntilIdle(5000.0);
 
+    // There's only one shared asset system for the whole test run, and other
+    // tests (may) have already used it by e.g. loading glTF files.
+    int64_t startInactiveSize = pManager->getSharedAssetSystem()
+                                    ->pImage->getInactiveAssetTotalSizeBytes();
+    size_t startInactiveCount =
+        pManager->getSharedAssetSystem()->pImage->getInactiveAssetCount();
+    size_t startAssetCount =
+        pManager->getSharedAssetSystem()->pImage->getAssetCount();
     for (auto& child : containerTile.getChildren()) {
       pManager->loadTileContent(child, {});
       externals.asyncSystem.dispatchMainThreadTasks();
@@ -1790,11 +1802,14 @@ TEST_CASE("Test the tileset content manager's post processing for gltf") {
 
     CHECK(
         pManager->getSharedAssetSystem()
-            ->pImage->getInactiveAssetTotalSizeBytes() == 0);
-    CHECK(pManager->getSharedAssetSystem()->pImage->getAssetCount() == 2);
+            ->pImage->getInactiveAssetTotalSizeBytes() == startInactiveSize);
+    CHECK(
+        pManager->getSharedAssetSystem()->pImage->getAssetCount() ==
+        startAssetCount + 2);
     CHECK(pManager->getSharedAssetSystem()->pImage->getActiveAssetCount() == 2);
     CHECK(
-        pManager->getSharedAssetSystem()->pImage->getInactiveAssetCount() == 0);
+        pManager->getSharedAssetSystem()->pImage->getInactiveAssetCount() ==
+        startInactiveCount);
 
     // unload the tile content
     for (auto& child : containerTile.getChildren()) {
@@ -1905,7 +1920,7 @@ TEST_CASE("IPrepareRendererResources::prepareInLoadThread parameters") {
 }
 
 TEST_CASE("Test glTF modifier state machine") {
-  Cesium3DTilesContent::registerAllTileContentTypes();
+  CesiumGltfConverters::registerAllConverterTypes();
 
   // create mock tileset externals
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
@@ -2052,6 +2067,619 @@ TEST_CASE("Test glTF modifier state machine") {
   }
 }
 
+TEST_CASE("Test glTF modifier reapplies raster overlay attributes") {
+  CesiumGltfConverters::registerAllConverterTypes();
+
+  auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
+      std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
+  auto pMockedPrepareRendererResources =
+      std::make_shared<SimplePrepareRendererResource>();
+  CesiumAsync::AsyncSystem asyncSystem{std::make_shared<SimpleTaskProcessor>()};
+  auto pMockedCreditSystem = std::make_shared<CreditSystem>();
+
+  TilesetExternals externals{
+      pMockedAssetAccessor,
+      pMockedPrepareRendererResources,
+      asyncSystem,
+      pMockedCreditSystem};
+
+  class RemoveRasterOverlayAttributeModifier : public GltfModifier {
+  public:
+    CesiumAsync::Future<std::optional<GltfModifierOutput>>
+    apply(GltfModifierInput&& input) override {
+      GltfModifierOutput output{.modifiedModel = input.previousModel};
+      for (CesiumGltf::Mesh& mesh : output.modifiedModel.meshes) {
+        for (CesiumGltf::MeshPrimitive& primitive : mesh.primitives) {
+          primitive.attributes.erase("_CESIUMOVERLAY_0");
+        }
+      }
+
+      return input.asyncSystem.createResolvedFuture(
+          std::make_optional(std::move(output)));
+    }
+
+  protected:
+    CesiumAsync::Future<void> onRegister(
+        const CesiumAsync::AsyncSystem& asyncSystem,
+        const std::shared_ptr<CesiumAsync::IAssetAccessor>&,
+        const std::shared_ptr<spdlog::logger>&,
+        const TilesetMetadata&,
+        const Tile&) override {
+      return asyncSystem.createResolvedFuture();
+    }
+  };
+
+  auto pGltfModifier = std::make_shared<RemoveRasterOverlayAttributeModifier>();
+  externals.pGltfModifier = pGltfModifier;
+
+  auto pMockedLoader = std::make_unique<SimpleTilesetContentLoader>();
+  Cartographic beginCarto{glm::radians(32.0), glm::radians(48.0), 100.0};
+  pMockedLoader->mockLoadTileContent = {
+      createGlobeGrid(beginCarto, 10, 10, 0.01),
+      CesiumGeometry::Axis::Z,
+      std::nullopt,
+      std::nullopt,
+      std::nullopt,
+      nullptr,
+      nullptr,
+      {},
+      TileLoadResultState::Success,
+      Ellipsoid::WGS84};
+  pMockedLoader->mockCreateTileChildren = {{}, TileLoadResultState::Failed};
+
+  auto pRootTile = std::make_unique<Tile>(pMockedLoader.get());
+  pRootTile->setTileID("foo");
+
+  TilesetOptions options{};
+  IntrusivePointer<TilesetContentManager> pManager =
+      TilesetContentManager::createFromLoader(
+          externals,
+          options,
+          std::move(pMockedLoader),
+          std::move(pRootTile));
+  pManager->getRasterOverlayCollection().add(
+      new DebugColorizeTilesRasterOverlay("DebugOverlay"));
+  pManager->waitUntilIdle(5000.0);
+
+  Tile& tile = *pManager->getRootTile();
+  pManager->loadTileContent(tile, options);
+  pManager->waitUntilIdle(5000.0);
+  pManager->updateTileContent(tile, options);
+  REQUIRE(tile.getState() == TileLoadState::Done);
+
+  const auto* pRenderContent = tile.getContent().getRenderContent();
+  REQUIRE(pRenderContent != nullptr);
+  const auto& originalPrimitive =
+      pRenderContent->getModel().meshes.front().primitives.front();
+  REQUIRE(
+      originalPrimitive.attributes.find("_CESIUMOVERLAY_0") !=
+      originalPrimitive.attributes.end());
+
+  pGltfModifier->trigger();
+  REQUIRE(tile.needsWorkerThreadLoading(pGltfModifier.get()));
+  pManager->loadTileContent(tile, options);
+  pManager->waitUntilIdle(5000.0);
+  REQUIRE(tile.needsMainThreadLoading(pGltfModifier.get()));
+  pManager->finishLoading(tile, options);
+
+  REQUIRE(tile.getState() == TileLoadState::Done);
+  pRenderContent = tile.getContent().getRenderContent();
+  REQUIRE(pRenderContent != nullptr);
+  REQUIRE(!pRenderContent->getRasterOverlayDetails()
+               .rasterOverlayProjections.empty());
+  REQUIRE(!pRenderContent->getRasterOverlayDetails()
+               .rasterOverlayRectangles.empty());
+
+  const auto& modifiedPrimitive =
+      pRenderContent->getModel().meshes.front().primitives.front();
+  auto overlayAttribute = modifiedPrimitive.attributes.find("_CESIUMOVERLAY_0");
+  REQUIRE(overlayAttribute != modifiedPrimitive.attributes.end());
+  CesiumGltf::AccessorView<glm::vec2> uv{
+      pRenderContent->getModel(),
+      overlayAttribute->second};
+  CHECK(uv.status() == CesiumGltf::AccessorViewStatus::Valid);
+}
+
+TEST_CASE("Test glTF modifier preserves raster overlay mappings") {
+  class ReplacementModifier : public GltfModifier {
+  public:
+    std::optional<CesiumGltf::Model> replacement;
+
+    CesiumAsync::Future<std::optional<GltfModifierOutput>>
+    apply(GltfModifierInput&& input) override {
+      CesiumGltf::Model model =
+          replacement ? *replacement : input.previousModel;
+      model.extras["gltfUpAxis"] = static_cast<int>(Axis::Z);
+      for (auto& mesh : model.meshes) {
+        for (auto& primitive : mesh.primitives) {
+          std::erase_if(primitive.attributes, [](const auto& attribute) {
+            return attribute.first.starts_with("_CESIUMOVERLAY_");
+          });
+        }
+      }
+      return input.asyncSystem.createResolvedFuture(
+          std::make_optional(GltfModifierOutput{std::move(model)}));
+    }
+
+  protected:
+    CesiumAsync::Future<void> onRegister(
+        const CesiumAsync::AsyncSystem& asyncSystem,
+        const std::shared_ptr<CesiumAsync::IAssetAccessor>&,
+        const std::shared_ptr<spdlog::logger>&,
+        const TilesetMetadata&,
+        const Tile&) override {
+      return asyncSystem.createResolvedFuture();
+    }
+  };
+
+  class SolidOverlay : public RasterOverlay {
+  public:
+    explicit SolidOverlay(const Projection& projection)
+        : RasterOverlay("Solid"), _projection(projection) {}
+
+    CesiumAsync::Future<CreateTileProviderResult> createTileProvider(
+        const CreateRasterOverlayTileProviderParameters& parameters)
+        const override {
+      class Provider : public RasterOverlayTileProvider {
+      public:
+        Provider(
+            const IntrusivePointer<const RasterOverlay>& pOwner,
+            const CreateRasterOverlayTileProviderParameters& parameters,
+            const Projection& projection)
+            : RasterOverlayTileProvider(
+                  pOwner,
+                  parameters,
+                  projection,
+                  projectRectangleSimple(
+                      projection,
+                      GlobeRectangle::fromDegrees(-180, -80, 180, 80))) {}
+
+        CesiumAsync::Future<LoadedRasterOverlayImage>
+        loadTileImage(const RasterOverlayTile& tile) override {
+          LoadedRasterOverlayImage image;
+          auto& asset = image.pImage.emplace();
+          asset.width = 1;
+          asset.height = 1;
+          asset.channels = 4;
+          asset.bytesPerChannel = 1;
+          asset.pixelData.resize(4, std::byte(255));
+          image.rectangle = tile.getRectangle();
+          image.moreDetailAvailable = false;
+          return this->getAsyncSystem().createResolvedFuture(std::move(image));
+        }
+      };
+
+      return parameters.externals.asyncSystem
+          .createResolvedFuture<CreateTileProviderResult>(
+              IntrusivePointer<RasterOverlayTileProvider>(
+                  new Provider(this, parameters, this->_projection)));
+    }
+
+  private:
+    Projection _projection;
+  };
+
+  class RecordingRenderer : public SimplePrepareRendererResource {
+  public:
+    struct Attachment {
+      size_t generation;
+      int32_t coordinateID;
+      glm::dvec2 translation;
+      glm::dvec2 scale;
+    };
+
+    size_t generation = 0;
+    std::vector<Attachment> attachments;
+
+    void* prepareInMainThread(Tile& tile, void* pResult) override {
+      ++generation;
+      return SimplePrepareRendererResource::prepareInMainThread(tile, pResult);
+    }
+
+    void attachRasterInMainThread(
+        const Tile& tile,
+        int32_t coordinateID,
+        const RasterOverlayTile& raster,
+        void* pResources,
+        const glm::dvec2& translation,
+        const glm::dvec2& scale) override {
+      attachments.push_back({generation, coordinateID, translation, scale});
+      SimplePrepareRendererResource::attachRasterInMainThread(
+          tile,
+          coordinateID,
+          raster,
+          pResources,
+          translation,
+          scale);
+    }
+  };
+
+  CesiumGltfConverters::registerAllConverterTypes();
+  auto pRenderer = std::make_shared<RecordingRenderer>();
+  auto pModifier = std::make_shared<ReplacementModifier>();
+  TilesetExternals externals{
+      std::make_shared<SimpleAssetAccessor>(
+          std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{}),
+      pRenderer,
+      CesiumAsync::AsyncSystem{std::make_shared<SimpleTaskProcessor>()},
+      std::make_shared<CreditSystem>()};
+  externals.pGltfModifier = pModifier;
+
+  const Cartographic start{glm::radians(32.0), glm::radians(48.0), 100.0};
+  auto pLoader = std::make_unique<SimpleTilesetContentLoader>();
+  auto* pLoaderRaw = pLoader.get();
+  const auto resetLoadResult = [&]() {
+    pLoaderRaw->mockLoadTileContent = {
+        createGlobeGrid(start, 3, 3, 0.01),
+        Axis::Z,
+        std::nullopt,
+        std::nullopt,
+        std::nullopt,
+        nullptr,
+        nullptr,
+        {},
+        TileLoadResultState::Success,
+        Ellipsoid::WGS84};
+    pLoaderRaw->mockCreateTileChildren = {{}, TileLoadResultState::Failed};
+  };
+  resetLoadResult();
+  auto pRoot = std::make_unique<Tile>(pLoader.get());
+  pRoot->setTileID("reloadable");
+  pRoot->setBoundingVolume(BoundingSphere(
+      Ellipsoid::WGS84.cartographicToCartesian(start),
+      1000000.0));
+  TilesetOptions options;
+  auto pManager = TilesetContentManager::createFromLoader(
+      externals,
+      options,
+      std::move(pLoader),
+      std::move(pRoot));
+  auto& overlays = pManager->getRasterOverlayCollection();
+  IntrusivePointer<const RasterOverlay> geographic =
+      new SolidOverlay(GeographicProjection());
+  IntrusivePointer<const RasterOverlay> mercator =
+      new SolidOverlay(WebMercatorProjection());
+  overlays.add(geographic);
+  overlays.add(mercator);
+  REQUIRE(pManager->waitUntilIdle(5000.0));
+  Tile& tile = *pManager->getRootTile();
+  pManager->loadTileContent(tile, options);
+  REQUIRE(pManager->waitUntilIdle(5000.0));
+
+  const auto allAttached = [&]() {
+    return !tile.getMappedRasterTiles().empty() &&
+           std::all_of(
+               tile.getMappedRasterTiles().begin(),
+               tile.getMappedRasterTiles().end(),
+               [](const auto& mapped) {
+                 return mapped.getState() ==
+                        RasterMappedTo3DTile::AttachmentState::Attached;
+               });
+  };
+  const auto attachOverlays = [&]() {
+    for (int i = 0; i < 10 && !allAttached(); ++i) {
+      pManager->updateTileContent(tile, options);
+      pManager->loadTileContent(tile, options);
+      REQUIRE(pManager->waitUntilIdle(5000.0));
+    }
+    REQUIRE(tile.getState() == TileLoadState::Done);
+    REQUIRE(allAttached());
+  };
+  size_t attachedDuringFinish = 0;
+  const auto reapply = [&]() {
+    const RasterOverlayDetails previousDetails =
+        tile.getContent().getRenderContent()->getRasterOverlayDetails();
+    std::vector<std::pair<const RasterOverlayTile*, int32_t>> previousMappings;
+    for (const auto& mapped : tile.getMappedRasterTiles()) {
+      previousMappings.emplace_back(
+          mapped.getReadyTile(),
+          mapped.getTextureCoordinateID());
+    }
+    const size_t detachCount = pRenderer->rasterDetachCount;
+    pModifier->trigger();
+    REQUIRE(tile.needsWorkerThreadLoading(pModifier.get()));
+    pManager->loadTileContent(tile, options);
+    REQUIRE(pManager->waitUntilIdle(5000.0));
+    REQUIRE(tile.needsMainThreadLoading(pModifier.get()));
+    CHECK(pRenderer->rasterDetachCount == detachCount);
+    REQUIRE(tile.getMappedRasterTiles().size() == previousMappings.size());
+    for (size_t i = 0; i < previousMappings.size(); ++i) {
+      CHECK(
+          tile.getMappedRasterTiles()[i].getReadyTile() ==
+          previousMappings[i].first);
+      CHECK(
+          tile.getMappedRasterTiles()[i].getTextureCoordinateID() ==
+          previousMappings[i].second);
+    }
+    CHECK(GlobeRectangle::equalsEpsilon(
+        tile.getContent()
+            .getRenderContent()
+            ->getRasterOverlayDetails()
+            .boundingRegion.getRectangle(),
+        previousDetails.boundingRegion.getRectangle(),
+        1e-8));
+    pManager->finishLoading(tile, options);
+    attachedDuringFinish = static_cast<size_t>(std::count_if(
+        pRenderer->attachments.begin(),
+        pRenderer->attachments.end(),
+        [&](const auto& attachment) {
+          return attachment.generation == pRenderer->generation;
+        }));
+    pManager->updateTileContent(tile, options);
+  };
+  const auto checkUVs = [&](int32_t id,
+                            const Projection& projection,
+                            const Cartographic& origin,
+                            double dimension) {
+    const auto& model = tile.getContent().getRenderContent()->getModel();
+    REQUIRE(!model.meshes.empty());
+    const auto& attributes = model.meshes.front().primitives.front().attributes;
+    const auto it = attributes.find("_CESIUMOVERLAY_" + std::to_string(id));
+    REQUIRE(it != attributes.end());
+    CesiumGltf::AccessorView<glm::vec2> uv(model, it->second);
+    REQUIRE(uv.status() == CesiumGltf::AccessorViewStatus::Valid);
+    REQUIRE(uv.size() == 9);
+    const auto southwest = projectPosition(projection, origin);
+    const auto northeast = projectPosition(
+        projection,
+        Cartographic(
+            origin.longitude + dimension * 2.0,
+            origin.latitude + dimension * 2.0,
+            origin.height));
+    const auto center = projectPosition(
+        projection,
+        Cartographic(
+            origin.longitude + dimension,
+            origin.latitude + dimension,
+            origin.height));
+    CHECK(uv[0].x == Approx(0.0).epsilon(1e-5));
+    CHECK(uv[0].y == Approx(0.0).epsilon(1e-5));
+    CHECK(
+        uv[4].x ==
+        Approx((center.x - southwest.x) / (northeast.x - southwest.x))
+            .epsilon(1e-5));
+    CHECK(
+        uv[4].y ==
+        Approx((center.y - southwest.y) / (northeast.y - southwest.y))
+            .epsilon(1e-5));
+    CHECK(uv[8].x == Approx(1.0).epsilon(1e-5));
+    CHECK(uv[8].y == Approx(1.0).epsilon(1e-5));
+  };
+
+  SUBCASE(
+      "Attached imagery is attached to each replacement renderer resource") {
+    attachOverlays();
+    for (int cycle = 0; cycle < 2; ++cycle) {
+      const auto* pFirstReady = tile.getMappedRasterTiles()[0].getReadyTile();
+      const auto* pSecondReady = tile.getMappedRasterTiles()[1].getReadyTile();
+      const size_t previousGeneration = pRenderer->generation;
+      pRenderer->attachments.clear();
+      reapply();
+      CHECK(tile.getState() == TileLoadState::Done);
+      REQUIRE(tile.getMappedRasterTiles().size() == 2);
+      CHECK(tile.getMappedRasterTiles()[0].getReadyTile() == pFirstReady);
+      CHECK(tile.getMappedRasterTiles()[1].getReadyTile() == pSecondReady);
+      CHECK(tile.getMappedRasterTiles()[0].getTextureCoordinateID() == 0);
+      CHECK(tile.getMappedRasterTiles()[1].getTextureCoordinateID() == 1);
+      CHECK(pRenderer->generation == previousGeneration + 1);
+      CHECK(attachedDuringFinish == 2);
+      CHECK(pRenderer->attachments.size() == 2);
+      for (const auto& attachment : pRenderer->attachments) {
+        CHECK(attachment.generation == pRenderer->generation);
+      }
+      checkUVs(0, GeographicProjection(), start, 0.01);
+      checkUVs(1, WebMercatorProjection(), start, 0.01);
+    }
+  }
+
+  SUBCASE("Imagery covering a smaller extent is reattached immediately") {
+    attachOverlays();
+    const auto* pFirstReady = tile.getMappedRasterTiles()[0].getReadyTile();
+    const auto* pSecondReady = tile.getMappedRasterTiles()[1].getReadyTile();
+    const Cartographic innerStart{
+        start.longitude + 0.005,
+        start.latitude + 0.005,
+        start.height};
+    pModifier->replacement = createGlobeGrid(innerStart, 3, 3, 0.004);
+    pRenderer->attachments.clear();
+    reapply();
+    CHECK(attachedDuringFinish == 2);
+    REQUIRE(tile.getMappedRasterTiles().size() == 2);
+    CHECK(tile.getMappedRasterTiles()[0].getReadyTile() == pFirstReady);
+    CHECK(tile.getMappedRasterTiles()[1].getReadyTile() == pSecondReady);
+    CHECK(allAttached());
+    checkUVs(0, GeographicProjection(), innerStart, 0.004);
+    checkUVs(1, WebMercatorProjection(), innerStart, 0.004);
+
+    const auto& details =
+        tile.getContent().getRenderContent()->getRasterOverlayDetails();
+    REQUIRE(pRenderer->attachments.size() == 2);
+    for (const auto& attachment : pRenderer->attachments) {
+      CHECK(attachment.generation == pRenderer->generation);
+      const size_t i = static_cast<size_t>(attachment.coordinateID);
+      REQUIRE(i < details.rasterOverlayRectangles.size());
+      const Rectangle& geometry = details.rasterOverlayRectangles[i];
+      const Rectangle& image =
+          tile.getMappedRasterTiles()[i].getReadyTile()->getRectangle();
+      CHECK(
+          attachment.translation.x ==
+          Approx((geometry.minimumX - image.minimumX) / image.computeWidth()));
+      CHECK(
+          attachment.translation.y ==
+          Approx((geometry.minimumY - image.minimumY) / image.computeHeight()));
+      CHECK(
+          attachment.scale.x ==
+          Approx(geometry.computeWidth() / image.computeWidth()));
+      CHECK(
+          attachment.scale.y ==
+          Approx(geometry.computeHeight() / image.computeHeight()));
+      CHECK(attachment.scale.x < 1.0);
+      CHECK(attachment.scale.y < 1.0);
+    }
+  }
+
+  SUBCASE("Removed overlays do not renumber remaining projection coordinates") {
+    attachOverlays();
+    overlays.remove(geographic);
+    REQUIRE(tile.getMappedRasterTiles().size() == 1);
+    REQUIRE(tile.getMappedRasterTiles()[0].getTextureCoordinateID() == 1);
+    reapply();
+    REQUIRE(tile.getMappedRasterTiles().size() == 1);
+    CHECK(tile.getMappedRasterTiles()[0].getTextureCoordinateID() == 1);
+    checkUVs(1, WebMercatorProjection(), start, 0.01);
+  }
+
+  SUBCASE("A newly added projection uses the normal reload mechanism") {
+    attachOverlays();
+    overlays.remove(mercator);
+    REQUIRE(pManager->unloadTileContent(tile));
+    resetLoadResult();
+    pManager->loadTileContent(tile, options);
+    REQUIRE(pManager->waitUntilIdle(5000.0));
+    attachOverlays();
+    REQUIRE(
+        tile.getContent()
+            .getRenderContent()
+            ->getRasterOverlayDetails()
+            .rasterOverlayProjections.size() == 1);
+    overlays.add(mercator);
+    REQUIRE(pManager->waitUntilIdle(5000.0));
+    reapply();
+    CHECK(tile.getState() == TileLoadState::Unloaded);
+    resetLoadResult();
+    pManager->loadTileContent(tile, options);
+    REQUIRE(pManager->waitUntilIdle(5000.0));
+    attachOverlays();
+    REQUIRE(tile.getMappedRasterTiles().size() == 2);
+    checkUVs(0, GeographicProjection(), start, 0.01);
+    checkUVs(1, WebMercatorProjection(), start, 0.01);
+  }
+
+  SUBCASE("Changed and empty models publish their new overlay bounds") {
+    bool contentLoaded = false;
+    bool empty = false;
+    SUBCASE("Changed extent on an already rendered tile") {}
+    SUBCASE("Changed extent before main-thread preparation") {
+      contentLoaded = true;
+    }
+    SUBCASE("Empty model on an already rendered tile") { empty = true; }
+    SUBCASE("Empty model before main-thread preparation") {
+      contentLoaded = true;
+      empty = true;
+    }
+    if (contentLoaded) {
+      REQUIRE(tile.getState() == TileLoadState::ContentLoaded);
+    } else {
+      attachOverlays();
+    }
+    const Cartographic movedStart{
+        start.longitude + 0.03,
+        start.latitude + 0.04,
+        200.0};
+    pModifier->replacement =
+        empty ? CesiumGltf::Model() : createGlobeGrid(movedStart, 3, 3, 0.02);
+
+    pRenderer->attachments.clear();
+    pModifier->trigger();
+    pManager->loadTileContent(tile, options);
+    REQUIRE(pManager->waitUntilIdle(5000.0));
+    if (contentLoaded) {
+      pManager->updateTileContent(tile, options);
+    } else {
+      pManager->finishLoading(tile, options);
+      pManager->updateTileContent(tile, options);
+    }
+    REQUIRE(tile.getState() == TileLoadState::Done);
+    if (!empty) {
+      attachOverlays();
+    }
+    const auto& details =
+        tile.getContent().getRenderContent()->getRasterOverlayDetails();
+    CHECK(details.boundingRegion.getRectangle().isEmpty() == empty);
+    if (!empty) {
+      CHECK(GlobeRectangle::equalsEpsilon(
+          details.boundingRegion.getRectangle(),
+          GlobeRectangle(
+              movedStart.longitude,
+              movedStart.latitude,
+              movedStart.longitude + 0.04,
+              movedStart.latitude + 0.04),
+          1e-8));
+      REQUIRE(details.rasterOverlayRectangles.size() == 2);
+      checkUVs(0, GeographicProjection(), movedStart, 0.02);
+      checkUVs(1, WebMercatorProjection(), movedStart, 0.02);
+      CHECK(pRenderer->attachments.size() == 2);
+      for (size_t i = 0; i < details.rasterOverlayProjections.size(); ++i) {
+        const auto expected = projectRectangleSimple(
+            details.rasterOverlayProjections[i],
+            GlobeRectangle(
+                movedStart.longitude,
+                movedStart.latitude,
+                movedStart.longitude + 0.04,
+                movedStart.latitude + 0.04));
+        const auto& actual = details.rasterOverlayRectangles[i];
+        CHECK(actual.minimumX == Approx(expected.minimumX));
+        CHECK(actual.minimumY == Approx(expected.minimumY));
+        CHECK(actual.maximumX == Approx(expected.maximumX));
+        CHECK(actual.maximumY == Approx(expected.maximumY));
+        const auto attachment = std::find_if(
+            pRenderer->attachments.begin(),
+            pRenderer->attachments.end(),
+            [&](const auto& candidate) {
+              return candidate.generation == pRenderer->generation &&
+                     candidate.coordinateID == static_cast<int32_t>(i);
+            });
+        if (attachment != pRenderer->attachments.end()) {
+          const auto* pRaster = tile.getMappedRasterTiles()[i].getReadyTile();
+          REQUIRE(pRaster != nullptr);
+          const Rectangle& image = pRaster->getRectangle();
+          CHECK(
+              attachment->translation.x ==
+              Approx(
+                  (expected.minimumX - image.minimumX) / image.computeWidth()));
+          CHECK(
+              attachment->translation.y ==
+              Approx(
+                  (expected.minimumY - image.minimumY) /
+                  image.computeHeight()));
+          CHECK(
+              attachment->scale.x ==
+              Approx(expected.computeWidth() / image.computeWidth()));
+          CHECK(
+              attachment->scale.y ==
+              Approx(expected.computeHeight() / image.computeHeight()));
+        } else {
+          FAIL_CHECK(
+              "No imagery attachment to the replacement renderer resource");
+        }
+      }
+    } else {
+      CHECK(tile.getContent().getRenderContent()->getModel().meshes.empty());
+      CHECK(tile.getMappedRasterTiles().empty());
+      CHECK(
+          details.boundingRegion.getMinimumHeight() >
+          details.boundingRegion.getMaximumHeight());
+      for (int i = 0; i < 3; ++i) {
+        pManager->updateTileContent(tile, options);
+        CHECK(tile.getState() == TileLoadState::Done);
+        CHECK(tile.getChildren().empty());
+        CHECK(tile.getMappedRasterTiles().empty());
+      }
+      pModifier->replacement = createGlobeGrid(start, 3, 3, 0.01);
+      reapply();
+      CHECK(!tile.getContent()
+                 .getRenderContent()
+                 ->getRasterOverlayDetails()
+                 .boundingRegion.getRectangle()
+                 .isEmpty());
+      checkUVs(0, GeographicProjection(), start, 0.01);
+      CHECK(tile.getMappedRasterTiles().size() == 2);
+      attachOverlays();
+      CHECK(tile.getMappedRasterTiles().size() == 2);
+    }
+  }
+}
+
 namespace {
 // A tile provider whose images contain a single pixel holding the number of
 // images it has produced so far, so tests can tell which load an image came
@@ -2117,16 +2745,63 @@ uint8_t getPixel(const RasterOverlayTile& tile) {
   REQUIRE(!tile.getImage()->pixelData.empty());
   return static_cast<uint8_t>(tile.getImage()->pixelData[0]);
 }
+
+// Tracks which raster overlay tile is attached with the renderer.
+class AttachmentTrackingPrepareRendererResource
+    : public SimplePrepareRendererResource {
+public:
+  void attachRasterInMainThread(
+      const Tile&,
+      int32_t,
+      const RasterOverlayTile& rasterTile,
+      void*,
+      const glm::dvec2&,
+      const glm::dvec2&) override {
+    CHECK(this->pAttached == nullptr);
+    this->pAttached = &rasterTile;
+  }
+
+  void detachRasterInMainThread(
+      const Tile&,
+      int32_t,
+      const RasterOverlayTile& rasterTile,
+      void*) noexcept override {
+    CHECK(this->pAttached == &rasterTile);
+    this->pAttached = nullptr;
+  }
+
+  const RasterOverlayTile* pAttached = nullptr;
+};
+
+// Replaces each tile's model with a copy of itself.
+class CopyingGltfModifier : public GltfModifier {
+public:
+  CesiumAsync::Future<std::optional<GltfModifierOutput>>
+  apply(GltfModifierInput&& input) override {
+    return input.asyncSystem.createResolvedFuture(
+        std::make_optional(GltfModifierOutput{input.previousModel}));
+  }
+
+protected:
+  CesiumAsync::Future<void> onRegister(
+      const CesiumAsync::AsyncSystem& asyncSystem,
+      const std::shared_ptr<CesiumAsync::IAssetAccessor>&,
+      const std::shared_ptr<spdlog::logger>&,
+      const TilesetMetadata&,
+      const Tile&) override {
+    return asyncSystem.createResolvedFuture();
+  }
+};
 } // namespace
 
 TEST_CASE("Test invalidated raster overlay tiles are reloaded without "
           "flickering") {
-  Cesium3DTilesContent::registerAllTileContentTypes();
+  CesiumGltfConverters::registerAllConverterTypes();
 
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
       std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
   auto pMockedPrepareRendererResources =
-      std::make_shared<SimplePrepareRendererResource>();
+      std::make_shared<AttachmentTrackingPrepareRendererResource>();
   CesiumAsync::AsyncSystem asyncSystem{std::make_shared<SimpleTaskProcessor>()};
   auto pMockedCreditSystem = std::make_shared<CreditSystem>();
 
@@ -2135,6 +2810,8 @@ TEST_CASE("Test invalidated raster overlay tiles are reloaded without "
       pMockedPrepareRendererResources,
       asyncSystem,
       pMockedCreditSystem};
+  auto pGltfModifier = std::make_shared<CopyingGltfModifier>();
+  externals.pGltfModifier = pGltfModifier;
 
   auto pMockedLoader = std::make_unique<SimpleTilesetContentLoader>();
   const GlobeRectangle tileRectangle =
@@ -2253,5 +2930,68 @@ TEST_CASE("Test invalidated raster overlay tiles are reloaded without "
     REQUIRE(mapped.getReadyTile() != nullptr);
     CHECK(mapped.getReadyTile() != pOriginal.get());
     CHECK(getPixel(*mapped.getReadyTile()) == 2);
+  }
+
+  SUBCASE("A reload works while a GltfModifier replaces the tile's content") {
+    // Run the worker thread part of the modifier.
+    pGltfModifier->trigger();
+    REQUIRE(tile.needsWorkerThreadLoading(pGltfModifier.get()));
+    pManager->loadTileContent(tile, {});
+    pManager->waitUntilIdle(5000.0);
+    REQUIRE(tile.needsMainThreadLoading(pGltfModifier.get()));
+
+    SUBCASE("The current image is reattached while the reload is pending") {
+      SUBCASE("And is replaced when the reload succeeds") {}
+      SUBCASE("And is kept when the reload fails") {
+        provider.failNextLoad = true;
+      }
+
+      const bool fail = provider.failNextLoad;
+      activated.invalidate();
+      pManager->updateTileContent(tile, {});
+      pManager->finishLoading(tile, {});
+
+      RasterMappedTo3DTile& current = tile.getMappedRasterTiles()[0];
+      CHECK(
+          current.getState() ==
+          RasterMappedTo3DTile::AttachmentState::TemporarilyAttached);
+      CHECK(pMockedPrepareRendererResources->pAttached == pOriginal.get());
+
+      update();
+      update();
+      CHECK(
+          current.getState() ==
+          RasterMappedTo3DTile::AttachmentState::Attached);
+      CHECK(
+          pMockedPrepareRendererResources->pAttached == current.getReadyTile());
+      CHECK((current.getReadyTile() == pOriginal.get()) == fail);
+    }
+
+    SUBCASE("A reload that fails before the next update leaves the current "
+            "image attached") {
+      provider.failNextLoad = true;
+      activated.invalidate();
+      pManager->updateTileContent(tile, {});
+      asyncSystem.dispatchMainThreadTasks();
+      pManager->finishLoading(tile, {});
+      CHECK(pMockedPrepareRendererResources->pAttached == pOriginal.get());
+      CHECK(
+          tile.getMappedRasterTiles()[0].getState() ==
+          RasterMappedTo3DTile::AttachmentState::Attached);
+    }
+
+    SUBCASE("The replacement isn't swapped in until the modifier is done") {
+      activated.invalidate();
+      pManager->updateTileContent(tile, {});
+      asyncSystem.dispatchMainThreadTasks();
+      pManager->updateTileContent(tile, {});
+      CHECK(pMockedPrepareRendererResources->pAttached == pOriginal.get());
+
+      pManager->finishLoading(tile, {});
+      RasterMappedTo3DTile& current = tile.getMappedRasterTiles()[0];
+      CHECK(current.getReadyTile() != pOriginal.get());
+      CHECK(
+          pMockedPrepareRendererResources->pAttached == current.getReadyTile());
+    }
   }
 }

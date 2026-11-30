@@ -24,6 +24,7 @@
 #include <CesiumNativeTests/SimpleAssetRequest.h>
 #include <CesiumNativeTests/SimpleAssetResponse.h>
 #include <CesiumNativeTests/SimpleTaskProcessor.h>
+#include <CesiumNativeTests/TestContext.h>
 #include <CesiumNativeTests/readFile.h>
 #include <CesiumNativeTests/waitForFuture.h>
 #include <CesiumUtility/JsonValue.h>
@@ -173,7 +174,7 @@ VertexAttributeRange getVertexAttributeRange(const Model& model) {
           const Mesh&,
           const MeshPrimitive& primitive,
           const glm::dmat4& transform) {
-        for (std::pair<const std::string, int32_t> attribute :
+        for (const std::pair<const std::string, int32_t>& attribute :
              primitive.attributes) {
           const std::string& attributeName = attribute.first;
           if (attributeName == "POSITION") {
@@ -183,7 +184,7 @@ VertexAttributeRange getVertexAttributeRange(const Model& model) {
           } else if (attributeName == "NORMAL") {
             var.normalRange =
                 glm::normalize(getRange<glm::vec3>(model, attribute.second));
-          } else if (attributeName.find("TEXCOORD") == 0) {
+          } else if (attributeName.starts_with("TEXCOORD")) {
             var.texCoordRange = getRange<glm::vec2>(model, attribute.second);
           }
         }
@@ -367,6 +368,147 @@ TEST_CASE("Rejects malformed EXT_meshopt_compression bufferViews") {
 
   // The bufferView must be left alone; no decoded buffer is appended.
   CHECK(result.model->buffers.size() == 1);
+}
+
+namespace {
+std::vector<std::byte> writeQuantizedGltf(
+    int64_t count,
+    int64_t accessorByteOffset = 0,
+    int64_t bufferViewByteOffset = 0,
+    int64_t byteStride = 4,
+    const std::string& accessorType = "VEC2",
+    const std::string& accessorBounds = "") {
+  // Little-endian unsigned shorts 1 through 16.
+  std::string dataUri = "data:application/octet-stream;base64,"
+                        "AQACAAMABAAFAAYABwAIAAkACgALAAwADQAOAA8AEAA=";
+  std::string gltf = fmt::format(
+      R"(
+        {{
+          "asset":{{
+            "version": "2.0"
+            }},
+          "extensionsUsed": ["KHR_mesh_quantization"],
+          "extensionsRequired": ["KHR_mesh_quantization"],
+          "meshes":[
+            {{
+              "primitives":[
+                {{
+                  "attributes": {{
+                    "POSITION": 0
+                  }}
+                }}
+              ]
+            }}
+          ],
+          "accessors":[
+            {{
+              "bufferView": 0,
+              "byteOffset": {},
+              "componentType": 5123,
+              "count": {},
+              "type": "{}"{}
+            }}
+          ],
+          "buffers":[
+            {{
+              "byteLength": 32,
+              "uri": "{}"
+            }}
+          ],
+          "bufferViews":[
+            {{
+              "buffer": 0,
+              "byteOffset": {},
+              "byteLength": 32,
+              "byteStride": {}
+            }}
+          ]
+       }})",
+      accessorByteOffset,
+      count,
+      accessorType,
+      accessorBounds,
+      dataUri,
+      bufferViewByteOffset,
+      byteStride);
+  const std::byte* pStart = reinterpret_cast<const std::byte*>(gltf.data());
+  return std::vector<std::byte>(pStart, pStart + gltf.size());
+}
+} // namespace
+
+TEST_CASE("Rejects malformed KHR_mesh_quantization accessors") {
+  constexpr int64_t int64Max = std::numeric_limits<int64_t>::max();
+  std::vector<std::byte> gltf;
+
+  SUBCASE("count times byteStride overflows to a small positive value") {
+    // The reported count wraps the source length to 8 and output length to 16.
+    gltf = writeQuantizedGltf((int64_t(1) << 62) + 2);
+  }
+
+  SUBCASE("count times byteStride is just above int64 max") {
+    gltf = writeQuantizedGltf(int64Max / 4 + 1);
+  }
+
+  SUBCASE("count is zero") { gltf = writeQuantizedGltf(0); }
+
+  SUBCASE("count is negative") { gltf = writeQuantizedGltf(-1); }
+
+  SUBCASE("count exceeds the buffer") { gltf = writeQuantizedGltf(9); }
+
+  SUBCASE("accessor byteOffset is negative") {
+    gltf = writeQuantizedGltf(4, -8);
+  }
+
+  SUBCASE("bufferView byteOffset is negative") {
+    gltf = writeQuantizedGltf(4, 0, -8);
+  }
+
+  SUBCASE("the offsets sum beyond int64 max") {
+    gltf = writeQuantizedGltf(4, int64Max, int64Max);
+  }
+
+  SUBCASE("byteStride is smaller than one element") {
+    gltf = writeQuantizedGltf(4, 0, 0, 2);
+  }
+
+  GltfReader reader;
+  GltfReaderResult result = reader.readGltf(gltf);
+
+  REQUIRE(result.model);
+  REQUIRE(result.model->accessors.size() == 1);
+
+  // The accessor must be left quantized and no decoded buffer appended.
+  CHECK(
+      result.model->accessors[0].componentType ==
+      Accessor::ComponentType::UNSIGNED_SHORT);
+  CHECK(result.model->buffers.size() == 1);
+  CHECK(result.model->bufferViews.size() == 1);
+}
+
+TEST_CASE("Dequantizes a well-formed KHR_mesh_quantization accessor") {
+  GltfReader reader;
+  GltfReaderResult result = reader.readGltf(writeQuantizedGltf(
+      3,
+      0,
+      0,
+      8,
+      "VEC3",
+      ",\"min\":[1,2,3],\"max\":[9,10,11]"));
+
+  REQUIRE(result.model);
+  REQUIRE(result.model->accessors.size() == 1);
+  CHECK(
+      result.model->accessors[0].componentType ==
+      Accessor::ComponentType::FLOAT);
+  REQUIRE(result.model->buffers.size() == 2);
+  CHECK(result.model->buffers[1].cesium.data.size() == 3 * 3 * sizeof(float));
+
+  AccessorView<glm::vec3> positions(*result.model, 0);
+  REQUIRE(positions.status() == AccessorViewStatus::Valid);
+  REQUIRE(positions.size() == 3);
+  CHECK(positions[0] == glm::vec3(1.0f, 2.0f, 3.0f));
+  CHECK(positions[1] == glm::vec3(5.0f, 6.0f, 7.0f));
+  CHECK(positions[2] == glm::vec3(9.0f, 10.0f, 11.0f));
 }
 
 TEST_CASE("Read TriangleWithoutIndices") {
@@ -1378,6 +1520,66 @@ TEST_CASE("Can parse doubles with no fractions as integers") {
       std::span(reinterpret_cast<const std::byte*>(s.c_str()), s.size()),
       options);
   CHECK(!result.warnings.empty());
+
+  // The largest double below 2^63 is representable as int64 and must parse.
+  s = R"(
+    {
+      "accessors": [
+        {
+          "count": 9223372036854774784.0,
+          "componentType": 5121
+        }
+      ]
+    }
+  )";
+  result = reader.readGltf(
+      std::span(reinterpret_cast<const std::byte*>(s.c_str()), s.size()),
+      options);
+  CHECK(result.warnings.empty());
+  CHECK(result.model.value().accessors[0].count == 9223372036854774784LL);
+}
+
+TEST_CASE("Rejects doubles that cannot be represented as integers") {
+  GltfReaderOptions options;
+  GltfReader reader;
+
+  // A double literal with no fractional part but a magnitude outside the
+  // range of the target integer type must also be rejected, rather than
+  // being cast to a garbage value.
+  std::string s = R"(
+    {
+      "accessors": [
+        {
+          "count": 1e20,
+          "componentType": 5121
+        }
+      ]
+    }
+  )";
+  GltfReaderResult result = reader.readGltf(
+      std::span(reinterpret_cast<const std::byte*>(s.c_str()), s.size()),
+      options);
+  CHECK(!result.warnings.empty());
+  CHECK(result.model.value().accessors[0].count == 0);
+
+  // 2^63 is the first invalid value for a 64-bit signed count, and it is
+  // exactly what static_cast<double>(int64 max) rounds up to, so it must be
+  // rejected rather than slipping past a rounded bound.
+  s = R"(
+    {
+      "accessors": [
+        {
+          "count": 9223372036854775808.0,
+          "componentType": 5121
+        }
+      ]
+    }
+  )";
+  result = reader.readGltf(
+      std::span(reinterpret_cast<const std::byte*>(s.c_str()), s.size()),
+      options);
+  CHECK(!result.warnings.empty());
+  CHECK(result.model.value().accessors[0].count == 0);
 }
 
 TEST_CASE("Test KTX2") {
@@ -1528,16 +1730,27 @@ TEST_CASE("Decode buffer with data URI whose length does match the buffer's "
   CHECK(size_t(buffer.byteLength) == buffer.cesium.data.size());
 }
 
-TEST_CASE("GltfReader::loadGltf") {
-  auto pMockTaskProcessor = std::make_shared<SimpleTaskProcessor>();
-  CesiumAsync::AsyncSystem asyncSystem{pMockTaskProcessor};
+namespace {
+struct GltfReaderTestContext : public TestContext<SimpleTaskProcessor> {
+private:
+  GltfReaderTestContext(const std::string& url_, RequestMap&& requestMap = {})
+      : TestContext(std::move(requestMap)), url(url_) {}
 
+public:
+  static GltfReaderTestContext createForFile(
+      const std::string& subdirectory,
+      const std::string& gltfFilename);
+
+  std::string url;
+};
+
+/*static*/ GltfReaderTestContext GltfReaderTestContext::createForFile(
+    const std::string& subdirectory,
+    const std::string& gltfFilename) {
   std::filesystem::path dataDir(CesiumGltfReader_TEST_DATA_DIR);
-
-  std::map<std::string, std::shared_ptr<SimpleAssetRequest>> mapUrlToRequest;
-
-  for (const auto& entry : std::filesystem::recursive_directory_iterator(
-           dataDir / "DracoCompressed")) {
+  std::map<std::string, std::shared_ptr<SimpleAssetRequest>> requestMap;
+  for (const auto& entry :
+       std::filesystem::recursive_directory_iterator(dataDir / subdirectory)) {
     if (!entry.is_regular_file())
       continue;
     auto pResponse = std::make_unique<SimpleAssetResponse>(
@@ -1545,31 +1758,124 @@ TEST_CASE("GltfReader::loadGltf") {
         "application/binary",
         CesiumAsync::HttpHeaders{},
         readFile(entry.path()));
-    std::string url = "file:///" + StringHelpers::toStringUtf8(
+    std::string uri = "file:///" + StringHelpers::toStringUtf8(
                                        entry.path().generic_u8string());
     auto pRequest = std::make_unique<SimpleAssetRequest>(
         "GET",
-        url,
+        uri,
         CesiumAsync::HttpHeaders{},
         std::move(pResponse));
-    mapUrlToRequest[url] = std::move(pRequest);
+    requestMap[uri] = std::move(pRequest);
   }
 
-  auto pMockAssetAccessor =
-      std::make_shared<SimpleAssetAccessor>(std::move(mapUrlToRequest));
+  std::string url = "file:///" + StringHelpers::toStringUtf8(
+                                     std::filesystem::directory_entry(
+                                         dataDir / subdirectory / gltfFilename)
+                                         .path()
+                                         .generic_u8string());
 
-  std::string uri =
-      "file:///" + StringHelpers::toStringUtf8(
-                       std::filesystem::directory_entry(
-                           dataDir / "DracoCompressed" / "CesiumMilkTruck.gltf")
-                           .path()
-                           .generic_u8string());
+  return GltfReaderTestContext(url, std::move(requestMap));
+}
+} // namespace
+
+TEST_CASE("GltfReader::readGltfAndExternalData") {
+  auto context = GltfReaderTestContext::createForFile(
+      "BoxTexturedWebp",
+      "BoxTexturedWebp.gltf");
+  using namespace std::string_literals;
+
+  std::string s = R"(
+    {
+      "accessors": [
+        {
+          "count": 4,
+          "componentType": 5121,
+          "type": "VEC2",
+          "max": [
+            1,
+            2.2,
+            3.3
+          ],
+          "min": [
+            0,
+            -1.2
+          ]
+        }
+      ],
+      "meshes": [
+        {
+          "primitives": [
+            {
+              "attributes": {
+                "POSITION": 0
+              }
+            }
+          ]
+        }
+      ],
+      "buffers": [
+        {
+          "byteLength": 840,
+          "uri": "BoxTextured0.bin"
+        }
+      ]
+    }
+  )";
+
+  GltfReader reader;
+  GltfReaderResult result;
+
+  SUBCASE("from binary data") {
+    Future<GltfReaderResult> future = reader.readGltfAndExternalData(
+        std::span(reinterpret_cast<const std::byte*>(s.c_str()), s.size()),
+        context.asyncSystem,
+        CesiumAsync::HttpHeaders{},
+        context.pAssetAccessor,
+        context.url);
+    result = waitForFuture(context.asyncSystem, std::move(future));
+  }
+  SUBCASE("from JSON document") {
+    rapidjson::Document document;
+    document.Parse(s.c_str());
+    REQUIRE_FALSE(document.IsNull());
+
+    Future<GltfReaderResult> future = reader.readGltfAndExternalData(
+        document,
+        context.asyncSystem,
+        CesiumAsync::HttpHeaders{},
+        context.pAssetAccessor,
+        context.url);
+    result = waitForFuture(context.asyncSystem, std::move(future));
+  }
+
+  CHECK(result.errors.empty());
+  REQUIRE_UNARY(result.model);
+
+  Model& model = *result.model;
+  REQUIRE_EQ(model.meshes.size(), 1);
+  REQUIRE_EQ(model.meshes[0].primitives.size(), 1);
+  CHECK_EQ(model.meshes[0].primitives[0].attributes["POSITION"], 0);
+
+  REQUIRE_EQ(model.buffers.size(), 1);
+  REQUIRE_EQ(model.buffers[0].cesium.data.size(), 840);
+  REQUIRE_UNARY_FALSE(model.buffers[0].uri);
+  CHECK_EQ(model.accessors.size(), 1);
+}
+
+TEST_CASE("GltfReader::loadGltf") {
+  GltfReaderTestContext context = GltfReaderTestContext::createForFile(
+      "DracoCompressed",
+      "CesiumMilkTruck.gltf");
 
   SUBCASE("loads glTF") {
     GltfReader reader{};
-    Future<GltfReaderResult> future =
-        reader.loadGltf(asyncSystem, uri, {}, pMockAssetAccessor);
-    GltfReaderResult result = waitForFuture(asyncSystem, std::move(future));
+    Future<GltfReaderResult> future = reader.loadGltf(
+        context.asyncSystem,
+        context.url,
+        {},
+        context.pAssetAccessor);
+    GltfReaderResult result =
+        waitForFuture(context.asyncSystem, std::move(future));
     REQUIRE(result.model);
     CHECK(result.errors.empty());
     // There will be warnings, because this model has accessors that don't
@@ -1595,9 +1901,14 @@ TEST_CASE("GltfReader::loadGltf") {
     GltfReaderOptions options;
     options.resolveExternalImages = false;
     GltfReader reader{};
-    Future<GltfReaderResult> future =
-        reader.loadGltf(asyncSystem, uri, {}, pMockAssetAccessor, options);
-    GltfReaderResult result = waitForFuture(asyncSystem, std::move(future));
+    Future<GltfReaderResult> future = reader.loadGltf(
+        context.asyncSystem,
+        context.url,
+        {},
+        context.pAssetAccessor,
+        options);
+    GltfReaderResult result =
+        waitForFuture(context.asyncSystem, std::move(future));
     REQUIRE(result.model);
     CHECK(result.errors.empty());
     // There will be warnings, because this model has accessors that don't
@@ -1664,21 +1975,28 @@ TEST_CASE("SPZ decoding works properly") {
     const std::unordered_map<std::string, int32_t>& attributes =
         model.meshes[0].primitives[0].attributes;
 
-    CHECK(attributes.size() == 4);
+    CHECK(attributes.size() == 6);
 
     REQUIRE(attributes.contains("POSITION"));
     AccessorView<glm::vec3> positionView(model, attributes.at("POSITION"));
     REQUIRE(positionView.status() == AccessorViewStatus::Valid);
     REQUIRE(positionView.size() == 1);
     CHECK(positionView[0] == glm::vec3(1.0, 2.0, 3.0));
+    Accessor positionAccessor =
+        Model::getSafe(model.accessors, attributes.at("POSITION"));
+    CHECK(positionAccessor.type == Accessor::Type::VEC3);
+    CHECK(positionAccessor.min[0] == 1.0);
+    CHECK(positionAccessor.max[0] == 1.0);
+    CHECK(positionAccessor.min[1] == 2.0);
+    CHECK(positionAccessor.max[1] == 2.0);
+    CHECK(positionAccessor.min[2] == 3.0);
+    CHECK(positionAccessor.max[2] == 3.0);
 
     REQUIRE(attributes.contains("COLOR_0"));
-    AccessorView<glm::vec4> colorView(model, attributes.at("COLOR_0"));
+    AccessorView<glm::u8vec4> colorView(model, attributes.at("COLOR_0"));
     REQUIRE(colorView.status() == AccessorViewStatus::Valid);
     REQUIRE(colorView.size() == 1);
-    CHECK(
-        colorView[0] ==
-        glm::vec4(0.570062876, 0.643813193, 0.710188448, 0.501960814));
+    CHECK(colorView[0] == glm::u8vec4(145, 164, 181, 128));
 
     REQUIRE(attributes.contains("KHR_gaussian_splatting:ROTATION"));
     AccessorView<glm::vec4> rotationView(
@@ -1697,6 +2015,72 @@ TEST_CASE("SPZ decoding works properly") {
     REQUIRE(scaleView.status() == AccessorViewStatus::Valid);
     REQUIRE(scaleView.size() == 1);
     CHECK(scaleView[0] == glm::vec3(20.085537, 7.38905621, 2.71828175));
+
+    REQUIRE(attributes.contains("KHR_gaussian_splatting:OPACITY"));
+    AccessorView<float> opacityView(
+        model,
+        attributes.at("KHR_gaussian_splatting:OPACITY"));
+    REQUIRE(opacityView.status() == AccessorViewStatus::Valid);
+    REQUIRE(opacityView.size() == 1);
+    CHECK(opacityView[0] == 0.501960814f);
+
+    REQUIRE(attributes.contains("KHR_gaussian_splatting:SH_DEGREE_0_COEF_0"));
+    AccessorView<glm::vec3> sh0View(
+        model,
+        attributes.at("KHR_gaussian_splatting:SH_DEGREE_0_COEF_0"));
+    REQUIRE(sh0View.status() == AccessorViewStatus::Valid);
+    REQUIRE(sh0View.size() == 1);
+    glm::vec3 sh0 = sh0View[0];
+    CHECK(sh0 == glm::vec3(0.248366192f, 0.50980407f, 0.745098173f));
+  }
+
+  // Test all three flags at once, as they don't conflict with each other.
+  SUBCASE("Non-default flags work correctly") {
+    GltfReader reader;
+    GltfReaderOptions options;
+    options.spzDecoderOptions.forceFloatAccessors = true;
+    options.spzDecoderOptions.applySigmoidToOpacity = false;
+    options.spzDecoderOptions.preserveLogScaleValues = true;
+    GltfReaderResult result = reader.readGltf(
+        readFile(
+            std::filesystem::path(CesiumGltfReader_TEST_DATA_DIR) / "SpzSplat" /
+            "basic.glb"),
+        options);
+    REQUIRE(result.model);
+    const Model& model = result.model.value();
+
+    REQUIRE(model.meshes.size() == 1);
+    REQUIRE(model.meshes[0].primitives.size() == 1);
+
+    const std::unordered_map<std::string, int32_t>& attributes =
+        model.meshes[0].primitives[0].attributes;
+
+    CHECK(attributes.size() == 6);
+    REQUIRE(attributes.contains("COLOR_0"));
+    AccessorView<glm::vec4> colorView(model, attributes.at("COLOR_0"));
+    REQUIRE(colorView.status() == AccessorViewStatus::Valid);
+    REQUIRE(colorView.size() == 1);
+    glm::vec4 color = colorView[0];
+    CHECK(
+        color == glm::vec4(0.570062816, 0.643813074, 0.710188270, 0.501960814));
+
+    REQUIRE(attributes.contains("KHR_gaussian_splatting:SCALE"));
+    AccessorView<glm::vec3> scaleView(
+        model,
+        attributes.at("KHR_gaussian_splatting:SCALE"));
+    REQUIRE(scaleView.status() == AccessorViewStatus::Valid);
+    REQUIRE(scaleView.size() == 1);
+    CHECK(
+        scaleView[0] ==
+        glm::vec3(3.000000003824261, 2.0000000150316017, 0.9999999711365299));
+
+    REQUIRE(attributes.contains("KHR_gaussian_splatting:OPACITY"));
+    AccessorView<float> opacityView(
+        model,
+        attributes.at("KHR_gaussian_splatting:OPACITY"));
+    REQUIRE(opacityView.status() == AccessorViewStatus::Valid);
+    REQUIRE(opacityView.size() == 1);
+    CHECK(opacityView[0] == 0.00784329232f);
   }
 }
 
