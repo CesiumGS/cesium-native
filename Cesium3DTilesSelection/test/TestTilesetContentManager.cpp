@@ -43,6 +43,7 @@
 #include <CesiumNativeTests/SimpleAssetResponse.h>
 #include <CesiumNativeTests/SimpleTaskProcessor.h>
 #include <CesiumNativeTests/readFile.h>
+#include <CesiumRasterOverlays/ActivatedRasterOverlay.h>
 #include <CesiumRasterOverlays/CreateRasterOverlayTileProviderParameters.h>
 #include <CesiumRasterOverlays/DebugColorizeTilesRasterOverlay.h>
 #include <CesiumRasterOverlays/IPrepareRasterOverlayRendererResources.h>
@@ -2675,6 +2676,347 @@ TEST_CASE("Test glTF modifier preserves raster overlay mappings") {
       CHECK(tile.getMappedRasterTiles().size() == 2);
       attachOverlays();
       CHECK(tile.getMappedRasterTiles().size() == 2);
+    }
+  }
+}
+
+namespace {
+// A tile provider whose images contain a single pixel holding the number of
+// images it has produced so far, so tests can tell which load an image came
+// from.
+class CountingRasterOverlayTileProvider : public RasterOverlayTileProvider {
+public:
+  CountingRasterOverlayTileProvider(
+      const CesiumUtility::IntrusivePointer<const RasterOverlay>& pCreator,
+      const CreateRasterOverlayTileProviderParameters& parameters)
+      : RasterOverlayTileProvider(
+            pCreator,
+            parameters,
+            CesiumGeospatial::GeographicProjection(),
+            projectRectangleSimple(
+                CesiumGeospatial::GeographicProjection(),
+                GlobeRectangle::MAXIMUM)) {}
+
+  CesiumAsync::Future<LoadedRasterOverlayImage>
+  loadTileImage(const RasterOverlayTile& overlayTile) override {
+    if (this->failNextLoad) {
+      this->failNextLoad = false;
+      return this->getAsyncSystem().createResolvedFuture(
+          LoadedRasterOverlayImage{});
+    }
+
+    ++this->loadCount;
+    CesiumUtility::IntrusivePointer<CesiumImage::ImageAsset> pImage;
+    CesiumImage::ImageAsset& image = pImage.emplace();
+    image.width = 1;
+    image.height = 1;
+    image.channels = 1;
+    image.bytesPerChannel = 1;
+    image.pixelData.resize(1, std::byte(this->loadCount));
+
+    return this->getAsyncSystem().createResolvedFuture(LoadedRasterOverlayImage{
+        std::move(pImage),
+        overlayTile.getRectangle(),
+        {},
+        {},
+        this->moreDetailAvailable});
+  }
+
+  uint8_t loadCount = 0;
+  bool failNextLoad = false;
+  bool moreDetailAvailable = false;
+};
+
+class CountingRasterOverlay : public RasterOverlay {
+public:
+  CountingRasterOverlay() : RasterOverlay("Counting") {}
+
+  CesiumAsync::Future<CreateTileProviderResult> createTileProvider(
+      const CreateRasterOverlayTileProviderParameters& parameters)
+      const override {
+    return parameters.externals.asyncSystem.createResolvedFuture(
+        CreateTileProviderResult(
+            CesiumUtility::IntrusivePointer<RasterOverlayTileProvider>(
+                new CountingRasterOverlayTileProvider(this, parameters))));
+  }
+};
+
+uint8_t getPixel(const RasterOverlayTile& tile) {
+  REQUIRE(tile.getImage() != nullptr);
+  REQUIRE(!tile.getImage()->pixelData.empty());
+  return static_cast<uint8_t>(tile.getImage()->pixelData[0]);
+}
+
+// Tracks which raster overlay tile is attached with the renderer.
+class AttachmentTrackingPrepareRendererResource
+    : public SimplePrepareRendererResource {
+public:
+  void attachRasterInMainThread(
+      const Tile&,
+      int32_t,
+      const RasterOverlayTile& rasterTile,
+      void*,
+      const glm::dvec2&,
+      const glm::dvec2&) override {
+    CHECK(this->pAttached == nullptr);
+    this->pAttached = &rasterTile;
+  }
+
+  void detachRasterInMainThread(
+      const Tile&,
+      int32_t,
+      const RasterOverlayTile& rasterTile,
+      void*) noexcept override {
+    CHECK(this->pAttached == &rasterTile);
+    this->pAttached = nullptr;
+  }
+
+  const RasterOverlayTile* pAttached = nullptr;
+};
+
+// Replaces each tile's model with a copy of itself.
+class CopyingGltfModifier : public GltfModifier {
+public:
+  CesiumAsync::Future<std::optional<GltfModifierOutput>>
+  apply(GltfModifierInput&& input) override {
+    return input.asyncSystem.createResolvedFuture(
+        std::make_optional(GltfModifierOutput{input.previousModel}));
+  }
+
+protected:
+  CesiumAsync::Future<void> onRegister(
+      const CesiumAsync::AsyncSystem& asyncSystem,
+      const std::shared_ptr<CesiumAsync::IAssetAccessor>&,
+      const std::shared_ptr<spdlog::logger>&,
+      const TilesetMetadata&,
+      const Tile&) override {
+    return asyncSystem.createResolvedFuture();
+  }
+};
+} // namespace
+
+TEST_CASE("Test invalidated raster overlay tiles are reloaded without "
+          "flickering") {
+  CesiumGltfConverters::registerAllConverterTypes();
+
+  auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
+      std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
+  auto pMockedPrepareRendererResources =
+      std::make_shared<AttachmentTrackingPrepareRendererResource>();
+  CesiumAsync::AsyncSystem asyncSystem{std::make_shared<SimpleTaskProcessor>()};
+  auto pMockedCreditSystem = std::make_shared<CreditSystem>();
+
+  TilesetExternals externals{
+      pMockedAssetAccessor,
+      pMockedPrepareRendererResources,
+      asyncSystem,
+      pMockedCreditSystem};
+  auto pGltfModifier = std::make_shared<CopyingGltfModifier>();
+  externals.pGltfModifier = pGltfModifier;
+
+  auto pMockedLoader = std::make_unique<SimpleTilesetContentLoader>();
+  const GlobeRectangle tileRectangle =
+      GlobeRectangle::fromDegrees(0.0010, 0.0011, 0.0012, 0.0013);
+  pMockedLoader->mockLoadTileContent = {
+      createSparseMesh(tileRectangle),
+      CesiumGeometry::Axis::Z,
+      std::nullopt,
+      std::nullopt,
+      std::nullopt,
+      nullptr,
+      nullptr,
+      {},
+      TileLoadResultState::Success,
+      Ellipsoid::WGS84};
+  pMockedLoader->mockCreateTileChildren = {{}, TileLoadResultState::Success};
+
+  auto pRootTile = std::make_unique<Tile>(pMockedLoader.get());
+  pRootTile->setTileID("foo");
+
+  IntrusivePointer<TilesetContentManager> pManager =
+      TilesetContentManager::createFromLoader(
+          externals,
+          {},
+          std::move(pMockedLoader),
+          std::move(pRootTile));
+
+  pManager->getRasterOverlayCollection().add(new CountingRasterOverlay());
+  pManager->waitUntilIdle(5000.0);
+
+  Tile& tile = *pManager->getRootTile();
+  auto update = [&]() {
+    pManager->loadTileContent(tile, {});
+    asyncSystem.dispatchMainThreadTasks();
+    pManager->updateTileContent(tile, {});
+    asyncSystem.dispatchMainThreadTasks();
+  };
+
+  for (int i = 0; i < 100; ++i) {
+    if (tile.getState() == TileLoadState::Done &&
+        tile.getMappedRasterTiles().size() == 1 &&
+        tile.getMappedRasterTiles()[0].getState() ==
+            RasterMappedTo3DTile::AttachmentState::Attached) {
+      break;
+    }
+    update();
+  }
+
+  REQUIRE(tile.getMappedRasterTiles().size() == 1);
+  RasterMappedTo3DTile& mapped = tile.getMappedRasterTiles()[0];
+  REQUIRE(mapped.getState() == RasterMappedTo3DTile::AttachmentState::Attached);
+
+  IntrusivePointer<RasterOverlayTile> pOriginal = mapped.getReadyTile();
+  REQUIRE(pOriginal != nullptr);
+  CHECK(getPixel(*pOriginal) == 1);
+
+  ActivatedRasterOverlay& activated =
+      *pManager->getRasterOverlayCollection().getActivatedOverlays()[0];
+  auto& provider = static_cast<CountingRasterOverlayTileProvider&>(
+      *activated.getTileProvider());
+
+  SUBCASE("An invalidation elsewhere does not reload the tile") {
+    activated.invalidate(GlobeRectangle::fromDegrees(10.0, 10.0, 11.0, 11.0));
+    CHECK(!activated.isTileInvalidated(*pOriginal));
+
+    update();
+    CHECK(mapped.getReadyTile() == pOriginal.get());
+    CHECK(mapped.getLoadingTile() == nullptr);
+    CHECK(provider.loadCount == 1);
+  }
+
+  SUBCASE("The current image stays attached until its replacement loads") {
+    activated.invalidate(tileRectangle);
+    CHECK(activated.isTileInvalidated(*pOriginal));
+
+    // This starts the reload, but its result is delivered on the main thread,
+    // so it isn't done yet.
+    pManager->updateTileContent(tile, {});
+    CHECK(mapped.getReadyTile() == pOriginal.get());
+    CHECK(mapped.getLoadingTile() != nullptr);
+    CHECK(
+        mapped.getState() ==
+        RasterMappedTo3DTile::AttachmentState::TemporarilyAttached);
+
+    asyncSystem.dispatchMainThreadTasks();
+    pManager->updateTileContent(tile, {});
+
+    REQUIRE(mapped.getReadyTile() != nullptr);
+    CHECK(mapped.getReadyTile() != pOriginal.get());
+    CHECK(mapped.getLoadingTile() == nullptr);
+    CHECK(mapped.getState() == RasterMappedTo3DTile::AttachmentState::Attached);
+    CHECK(getPixel(*mapped.getReadyTile()) == 2);
+    CHECK(!activated.isTileInvalidated(*mapped.getReadyTile()));
+
+    // Nothing more to do once the replacement is shown.
+    update();
+    CHECK(provider.loadCount == 2);
+  }
+
+  SUBCASE("A failed reload keeps the current image and isn't retried until "
+          "the next invalidation") {
+    provider.failNextLoad = true;
+    activated.invalidate();
+    update();
+    update();
+
+    CHECK(mapped.getReadyTile() == pOriginal.get());
+    CHECK(mapped.getLoadingTile() == nullptr);
+    CHECK(mapped.getState() == RasterMappedTo3DTile::AttachmentState::Attached);
+    CHECK(provider.loadCount == 1);
+
+    // Another invalidation tries again, and this time it works.
+    activated.invalidate();
+    update();
+    update();
+    REQUIRE(mapped.getReadyTile() != nullptr);
+    CHECK(mapped.getReadyTile() != pOriginal.get());
+    CHECK(getPixel(*mapped.getReadyTile()) == 2);
+  }
+
+  SUBCASE("The current image's detail availability is reported during a "
+          "reload") {
+    // Switch to an image that has more detail available.
+    provider.moreDetailAvailable = true;
+    activated.invalidate();
+    update();
+    update();
+    REQUIRE(mapped.getLoadingTile() == nullptr);
+    REQUIRE(mapped.isMoreDetailAvailable());
+    CHECK(tile.getChildren().size() == 4);
+
+    // Upsampling the children relies on this overlay still reporting that it
+    // has more detail while it reloads.
+    activated.invalidate();
+    pManager->updateTileContent(tile, {});
+    REQUIRE(mapped.getLoadingTile() != nullptr);
+    CHECK(mapped.isMoreDetailAvailable());
+
+    update();
+    update();
+    CHECK(mapped.getLoadingTile() == nullptr);
+    CHECK(mapped.isMoreDetailAvailable());
+  }
+
+  SUBCASE("A reload works while a GltfModifier replaces the tile's content") {
+    // Run the worker thread part of the modifier.
+    pGltfModifier->trigger();
+    REQUIRE(tile.needsWorkerThreadLoading(pGltfModifier.get()));
+    pManager->loadTileContent(tile, {});
+    pManager->waitUntilIdle(5000.0);
+    REQUIRE(tile.needsMainThreadLoading(pGltfModifier.get()));
+
+    SUBCASE("The current image is reattached while the reload is pending") {
+      SUBCASE("And is replaced when the reload succeeds") {}
+      SUBCASE("And is kept when the reload fails") {
+        provider.failNextLoad = true;
+      }
+
+      const bool fail = provider.failNextLoad;
+      activated.invalidate();
+      pManager->updateTileContent(tile, {});
+      pManager->finishLoading(tile, {});
+
+      RasterMappedTo3DTile& current = tile.getMappedRasterTiles()[0];
+      CHECK(
+          current.getState() ==
+          RasterMappedTo3DTile::AttachmentState::TemporarilyAttached);
+      CHECK(pMockedPrepareRendererResources->pAttached == pOriginal.get());
+
+      update();
+      update();
+      CHECK(
+          current.getState() ==
+          RasterMappedTo3DTile::AttachmentState::Attached);
+      CHECK(
+          pMockedPrepareRendererResources->pAttached == current.getReadyTile());
+      CHECK((current.getReadyTile() == pOriginal.get()) == fail);
+    }
+
+    SUBCASE("A reload that fails before the next update leaves the current "
+            "image attached") {
+      provider.failNextLoad = true;
+      activated.invalidate();
+      pManager->updateTileContent(tile, {});
+      asyncSystem.dispatchMainThreadTasks();
+      pManager->finishLoading(tile, {});
+      CHECK(pMockedPrepareRendererResources->pAttached == pOriginal.get());
+      CHECK(
+          tile.getMappedRasterTiles()[0].getState() ==
+          RasterMappedTo3DTile::AttachmentState::Attached);
+    }
+
+    SUBCASE("The replacement isn't swapped in until the modifier is done") {
+      activated.invalidate();
+      pManager->updateTileContent(tile, {});
+      asyncSystem.dispatchMainThreadTasks();
+      pManager->updateTileContent(tile, {});
+      CHECK(pMockedPrepareRendererResources->pAttached == pOriginal.get());
+
+      pManager->finishLoading(tile, {});
+      RasterMappedTo3DTile& current = tile.getMappedRasterTiles()[0];
+      CHECK(current.getReadyTile() != pOriginal.get());
+      CHECK(
+          pMockedPrepareRendererResources->pAttached == current.getReadyTile());
     }
   }
 }

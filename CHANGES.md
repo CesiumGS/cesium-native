@@ -1,5 +1,12 @@
 # Change Log
 
+### ? - ?
+
+##### Additions :tada:
+
+- Added `invalidate` to `RasterOverlayTileProvider` and `ActivatedRasterOverlay`, which marks all of an overlay's tile images, or those in a region, as out of date. Tilesets reload the affected raster overlay tiles and keep showing the current images until the replacements are ready, so the overlay does not flicker.
+- Added `RasterMappedTo3DTile::reloadIfInvalidated`.
+
 ### v0.67.0 - 2026-12-01
 
 ##### Breaking Changes :mega:
