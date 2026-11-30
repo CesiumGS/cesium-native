@@ -1,6 +1,6 @@
 # Change Log
 
-### ? - ?
+### v0.67.0 - 2026-12-01
 
 ##### Breaking Changes :mega:
 
@@ -42,6 +42,7 @@
 - `QuantizedMeshLoader` now rejects quantized-mesh tiles with out-of-range triangle or edge indices instead of reading and writing out of bounds. It also handles empty edges and guards against overflow in vertex and index counts.
 - Blend2D runtime will now always be initialized before use, resolving access violation issues when Cesium Native was built with static linking and aggressive unused code optimization (particularly Unity WebGL builds).
 - Fixed treatment of relative paths to external assets in i3dm files' .glb content.
+- Fixed potential integer overflow and out-of-bounds write while combining quadtree raster overlay tiles with inconsistent image dimensions.
 
 ### v0.66.0 - 2026-11-02
 
