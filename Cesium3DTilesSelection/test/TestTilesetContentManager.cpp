@@ -2719,11 +2719,12 @@ public:
         overlayTile.getRectangle(),
         {},
         {},
-        false});
+        this->moreDetailAvailable});
   }
 
   uint8_t loadCount = 0;
   bool failNextLoad = false;
+  bool moreDetailAvailable = false;
 };
 
 class CountingRasterOverlay : public RasterOverlay {
@@ -2930,6 +2931,30 @@ TEST_CASE("Test invalidated raster overlay tiles are reloaded without "
     REQUIRE(mapped.getReadyTile() != nullptr);
     CHECK(mapped.getReadyTile() != pOriginal.get());
     CHECK(getPixel(*mapped.getReadyTile()) == 2);
+  }
+
+  SUBCASE("The current image's detail availability is reported during a "
+          "reload") {
+    // Switch to an image that has more detail available.
+    provider.moreDetailAvailable = true;
+    activated.invalidate();
+    update();
+    update();
+    REQUIRE(mapped.getLoadingTile() == nullptr);
+    REQUIRE(mapped.isMoreDetailAvailable());
+    CHECK(tile.getChildren().size() == 4);
+
+    // Upsampling the children relies on this overlay still reporting that it
+    // has more detail while it reloads.
+    activated.invalidate();
+    pManager->updateTileContent(tile, {});
+    REQUIRE(mapped.getLoadingTile() != nullptr);
+    CHECK(mapped.isMoreDetailAvailable());
+
+    update();
+    update();
+    CHECK(mapped.getLoadingTile() == nullptr);
+    CHECK(mapped.isMoreDetailAvailable());
   }
 
   SUBCASE("A reload works while a GltfModifier replaces the tile's content") {

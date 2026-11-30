@@ -138,10 +138,9 @@ RasterOverlayTile::MoreDetailAvailable RasterMappedTo3DTile::update(
         attachReadyTile();
       }
 
-      return this->_pReadyTile && this->_pReadyTile->isMoreDetailAvailable() !=
-                                      RasterOverlayTile::MoreDetailAvailable::No
-                 ? RasterOverlayTile::MoreDetailAvailable::Yes
-                 : RasterOverlayTile::MoreDetailAvailable::No;
+      return this->_pReadyTile
+                 ? this->_pReadyTile->isMoreDetailAvailable()
+                 : RasterOverlayTile::MoreDetailAvailable::Unknown;
     } else {
       // The replacement is ready. The code below swaps it in for the ready
       // tile.
@@ -271,7 +270,9 @@ RasterOverlayTile::MoreDetailAvailable RasterMappedTo3DTile::update(
 }
 
 bool RasterMappedTo3DTile::isMoreDetailAvailable() const noexcept {
-  return !_pLoadingTile && !_originalFailed && _pReadyTile &&
+  // While reloading, the ready tile is this tile's own, so it still determines
+  // whether more detail is available.
+  return (!_pLoadingTile || _reloading) && !_originalFailed && _pReadyTile &&
          _pReadyTile->isMoreDetailAvailable() ==
              RasterOverlayTile::MoreDetailAvailable::Yes;
 }
