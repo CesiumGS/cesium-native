@@ -10,6 +10,6 @@ namespace CesiumGltfConverters {
  */
 [[deprecated("No longer required; converters are registered "
              "automatically.")]] CESIUMGLTFCONVERTERS_API void
-registerAllConverterTypes() {}
+registerAllConverterTypes();
 
 } // namespace CesiumGltfConverters
