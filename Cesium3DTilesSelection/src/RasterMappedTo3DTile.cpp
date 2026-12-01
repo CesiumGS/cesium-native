@@ -73,7 +73,10 @@ RasterMappedTo3DTile::RasterMappedTo3DTile(
       _translation(0.0, 0.0),
       _scale(1.0, 1.0),
       _state(AttachmentState::Unattached),
-      _originalFailed(false) {
+      _originalFailed(false),
+      _reloading(false),
+      _reloadGeneration(0),
+      _failedReloadGeneration() {
   CESIUM_ASSERT(this->_pLoadingTile != nullptr);
 }
 
@@ -82,6 +85,69 @@ RasterOverlayTile::MoreDetailAvailable RasterMappedTo3DTile::update(
     Tile& tile) {
   CESIUM_ASSERT(this->_pLoadingTile != nullptr || this->_pReadyTile != nullptr);
 
+  auto const isTileUpToDate = [](Tile const& testedTile) {
+    const TileRenderContent* pRenderContent =
+        testedTile.getContent().getRenderContent();
+    return testedTile.getState() == TileLoadState::Done && pRenderContent &&
+           pRenderContent->getGltfModifierState() == GltfModifierState::Idle;
+  };
+
+  const auto attachReadyTile = [this, &prepareRendererResources, &tile]() {
+    this->_pReadyTile->loadInMainThread();
+
+    prepareRendererResources.attachRasterInMainThread(
+        tile,
+        this->getTextureCoordinateID(),
+        *this->_pReadyTile,
+        this->_pReadyTile->getRendererResources(),
+        this->getTranslation(),
+        this->getScale());
+
+    this->_state = this->_pLoadingTile ? AttachmentState::TemporarilyAttached
+                                       : AttachmentState::Attached;
+  };
+
+  if (this->_reloading) {
+    if (this->_pLoadingTile == nullptr ||
+        this->_pLoadingTile->getState() ==
+            RasterOverlayTile::LoadState::Failed) {
+      // The replacement failed to load, so keep using the current image, and
+      // don't try again until something else is invalidated.
+      this->_failedReloadGeneration = this->_reloadGeneration;
+      this->_pLoadingTile = nullptr;
+      this->_reloading = false;
+      // If the ready tile was detached because the tile's content was replaced,
+      // the code below attaches it again.
+      if (this->_state != AttachmentState::Unattached) {
+        this->_state = AttachmentState::Attached;
+      }
+    } else if (
+        this->_pLoadingTile->getState() <
+            RasterOverlayTile::LoadState::Loaded ||
+        !isTileUpToDate(tile)) {
+      // Either the replacement is still loading, or it can't be attached yet
+      // because a GltfModifier is being applied to the tile. The ready tile
+      // stays attached in the meantime. Make sure a load that was throttled
+      // earlier gets started.
+      this->loadThrottled();
+
+      // The ready tile will have been detached if the tile's content was
+      // replaced.
+      if (this->_pReadyTile && this->_state == AttachmentState::Unattached &&
+          isTileUpToDate(tile)) {
+        attachReadyTile();
+      }
+
+      return this->_pReadyTile
+                 ? this->_pReadyTile->isMoreDetailAvailable()
+                 : RasterOverlayTile::MoreDetailAvailable::Unknown;
+    } else {
+      // The replacement is ready. The code below swaps it in for the ready
+      // tile.
+      this->_reloading = false;
+    }
+  }
+
   if (this->getState() == AttachmentState::Attached) {
     return !this->_originalFailed && this->_pReadyTile &&
                    this->_pReadyTile->isMoreDetailAvailable() !=
@@ -89,13 +155,6 @@ RasterOverlayTile::MoreDetailAvailable RasterMappedTo3DTile::update(
                ? RasterOverlayTile::MoreDetailAvailable::Yes
                : RasterOverlayTile::MoreDetailAvailable::No;
   }
-
-  auto const isTileUpToDate = [](Tile const& testedTile) {
-    const TileRenderContent* pRenderContent =
-        testedTile.getContent().getRenderContent();
-    return testedTile.getState() == TileLoadState::Done && pRenderContent &&
-           pRenderContent->getGltfModifierState() == GltfModifierState::Idle;
-  };
 
   // If the loading tile has failed, try its parent's loading tile.
   Tile* pTile = &tile;
@@ -192,18 +251,7 @@ RasterOverlayTile::MoreDetailAvailable RasterMappedTo3DTile::update(
   if (this->_pReadyTile &&
       this->getState() == RasterMappedTo3DTile::AttachmentState::Unattached &&
       isTileUpToDate(tile)) {
-    this->_pReadyTile->loadInMainThread();
-
-    prepareRendererResources.attachRasterInMainThread(
-        tile,
-        this->getTextureCoordinateID(),
-        *this->_pReadyTile,
-        this->_pReadyTile->getRendererResources(),
-        this->getTranslation(),
-        this->getScale());
-
-    this->_state = this->_pLoadingTile ? AttachmentState::TemporarilyAttached
-                                       : AttachmentState::Attached;
+    attachReadyTile();
   }
 
   CESIUM_ASSERT(this->_pLoadingTile != nullptr || this->_pReadyTile != nullptr);
@@ -222,7 +270,9 @@ RasterOverlayTile::MoreDetailAvailable RasterMappedTo3DTile::update(
 }
 
 bool RasterMappedTo3DTile::isMoreDetailAvailable() const noexcept {
-  return !_pLoadingTile && !_originalFailed && _pReadyTile &&
+  // While reloading, the ready tile is this tile's own, so it still determines
+  // whether more detail is available.
+  return (!_pLoadingTile || _reloading) && !_originalFailed && _pReadyTile &&
          _pReadyTile->isMoreDetailAvailable() ==
              RasterOverlayTile::MoreDetailAvailable::Yes;
 }
@@ -285,6 +335,13 @@ bool RasterMappedTo3DTile::prepareForReplacedContent(
     return false;
   }
 
+  if (this->_reloading && this->_pReadyTile &&
+      pOwnTile->getState() == RasterOverlayTile::LoadState::Failed) {
+    // The reload failed, so `update` will go back to the ready tile. A failed
+    // tile's rectangle is empty, so it can't be used to check coverage.
+    pOwnTile = this->_pReadyTile.get();
+  }
+
   if (pOwnTile->getState() == RasterOverlayTile::LoadState::Placeholder) {
     // Placeholders are replaced with real tiles, using the tile's current
     // content, by RasterOverlayCollection::updateTileOverlays.
@@ -329,6 +386,85 @@ bool RasterMappedTo3DTile::loadThrottled() noexcept {
 
   ActivatedRasterOverlay& activated = pLoading->getActivatedOverlay();
   return activated.loadTileThrottled(*pLoading);
+}
+
+bool RasterMappedTo3DTile::reloadIfInvalidated(
+    double maximumScreenSpaceError,
+    Tile& tile,
+    const CesiumGeospatial::Ellipsoid& ellipsoid) {
+  // A loading tile, if any, is the one that will eventually be shown, so that's
+  // the one to check. Otherwise, check the tile we're showing.
+  RasterOverlayTile* pCurrent =
+      this->_pLoadingTile ? this->_pLoadingTile.get() : this->_pReadyTile.get();
+  if (pCurrent == nullptr) {
+    return false;
+  }
+
+  // After a load failure, the ready tile may belong to an ancestor. That
+  // ancestor's own mapping takes care of reloading it.
+  if (this->_pLoadingTile == nullptr && this->_originalFailed) {
+    return false;
+  }
+
+  ActivatedRasterOverlay& activated = pCurrent->getActivatedOverlay();
+  if (!activated.isTileInvalidated(*pCurrent)) {
+    return false;
+  }
+
+  RasterOverlayTileProvider* pProvider = activated.getTileProvider();
+  const TileRenderContent* pRenderContent =
+      tile.getContent().getRenderContent();
+  if (pProvider == nullptr || pRenderContent == nullptr) {
+    return false;
+  }
+
+  // If reloading already failed and nothing was invalidated since, keep the
+  // current image rather than retrying every frame.
+  const uint64_t generation = pProvider->getInvalidationGeneration();
+  if (this->_pLoadingTile == nullptr &&
+      this->_failedReloadGeneration == generation) {
+    return false;
+  }
+
+  // Request a new tile the same way mapOverlayToTile does for a loaded tile.
+  const Projection& projection = pProvider->getProjection();
+  const RasterOverlayDetails& overlayDetails =
+      pRenderContent->getRasterOverlayDetails();
+  const Rectangle* pRectangle =
+      overlayDetails.findRectangleForOverlayProjection(projection);
+  if (pRectangle == nullptr) {
+    return false;
+  }
+
+  const glm::dvec2 screenPixels =
+      RasterOverlayUtilities::computeDesiredScreenPixels(
+          tile.getNonZeroGeometricError(),
+          maximumScreenSpaceError,
+          projection,
+          *pRectangle,
+          ellipsoid);
+  IntrusivePointer<RasterOverlayTile> pReplacement =
+      activated.getTile(*pRectangle, screenPixels);
+  if (pReplacement == nullptr) {
+    return false;
+  }
+
+  const bool replacingReadyTile = this->_pLoadingTile == nullptr;
+  this->_pLoadingTile = pReplacement;
+  this->_reloadGeneration = generation;
+  this->_failedReloadGeneration.reset();
+
+  if (replacingReadyTile || this->_reloading) {
+    // Keep showing the ready tile until the replacement has loaded. If it was
+    // detached because the tile's content was replaced, `update` reattaches it.
+    this->_reloading = true;
+    if (this->_state != AttachmentState::Unattached) {
+      this->_state = AttachmentState::TemporarilyAttached;
+    }
+  }
+
+  this->loadThrottled();
+  return true;
 }
 
 namespace {
