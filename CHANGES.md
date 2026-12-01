@@ -2,7 +2,7 @@
 
 ### ? - ?
 
-##### Breaking Changes :mega:
+##### Deprecated :hourglass_flowing_sand:
 
 - `CesiumGltfConverters::registerAllConverterTypes` is now deprecated and no longer needs to be called. The built-in converters are registered automatically on first use of `GltfConverters`.
 
