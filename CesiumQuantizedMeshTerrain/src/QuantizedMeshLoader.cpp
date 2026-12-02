@@ -838,8 +838,13 @@ QuantizedMeshMetadataResult processMetadata(
       computeSkirtIndicesCount(meshView->eastEdgeIndicesCount) +
       computeSkirtIndicesCount(meshView->northEdgeIndicesCount);
   constexpr uint64_t maxCount = std::numeric_limits<uint32_t>::max();
-  if (uint64_t(vertexCount) + totalSkirtVertexCount > maxCount / 3 ||
-      uint64_t(indicesCount) + totalSkirtIndicesCount > maxCount) {
+  uint64_t totalVertexCount = uint64_t(vertexCount) + totalSkirtVertexCount;
+  uint64_t totalIndicesCount = uint64_t(indicesCount) + totalSkirtIndicesCount;
+  // Buffer sizes in bytes must also fit in size_t, which is 32 bits on wasm32.
+  constexpr uint64_t maxByteCount = std::numeric_limits<size_t>::max();
+  if (totalVertexCount > maxCount / 3 || totalIndicesCount > maxCount ||
+      totalVertexCount * 3 * sizeof(float) > maxByteCount ||
+      totalIndicesCount * sizeof(uint32_t) > maxByteCount) {
     result.errors.emplaceError(
         "Quantized-mesh tile has too many vertices or indices.");
     return result;
