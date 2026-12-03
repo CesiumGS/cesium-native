@@ -261,7 +261,7 @@ std::string Uri::redactCredentials(const std::string& uri) {
 
   UriQuery params(parsedUri);
   bool redacted = false;
-  for (const std::string& key : {"access_token", "key"}) {
+  for (const char* key : {"access_token", "key"}) {
     if (params.hasValue(key)) {
       params.setValue(key, "REDACTED");
       redacted = true;
