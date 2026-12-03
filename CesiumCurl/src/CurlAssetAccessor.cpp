@@ -413,7 +413,7 @@ Future<std::shared_ptr<IAssetRequest>> CurlAssetAccessor::get(
           throw std::runtime_error(fmt::format(
               "{} `{}` failed: {}",
               pRequest->method(),
-              pRequest->url(),
+              Uri::redactCredentials(pRequest->url()),
               curl_easy_strerror(responseCode)));
         }
       });
@@ -532,7 +532,7 @@ Future<std::shared_ptr<IAssetRequest>> CurlAssetAccessor::request(
           throw std::runtime_error(fmt::format(
               "{} `{}` failed: {}",
               pRequest->method(),
-              pRequest->url(),
+              Uri::redactCredentials(pRequest->url()),
               curl_easy_strerror(responseCode)));
         }
       });
