@@ -393,6 +393,70 @@ TEST_CASE("IntersectionTests::rayOBB") {
   }
 }
 
+TEST_CASE("IntersectionTests::rayOBB with a degenerate (zero-length) axis") {
+  const Ray ray(glm::dvec3(0.0, 0.0, 10.0), glm::dvec3(0.0, 0.0, -1.0));
+
+  SUBCASE("flat along Z") {
+	// Flat 2x2x0 box in the Z=0 plane: the ray hits it at Z=0, i.e. t=10.
+	const OrientedBoundingBox obb(
+		glm::dvec3(0.0),
+		glm::dmat3(glm::scale(glm::dvec3(1.0, 1.0, 0.0))));
+	std::optional<double> t;
+	CHECK_NOTHROW(t = IntersectionTests::rayOBBParametric(ray, obb));
+	REQUIRE(t);
+	CHECK(CesiumUtility::Math::equalsEpsilon(
+		*t,
+		10.0,
+		CesiumUtility::Math::Epsilon6));
+
+	std::optional<glm::dvec3> point;
+	CHECK_NOTHROW(point = IntersectionTests::rayOBB(ray, obb));
+	REQUIRE(point);
+	CHECK(glm::all(glm::lessThan(
+		glm::abs(*point - glm::dvec3(0.0)),
+		glm::dvec3(CesiumUtility::Math::Epsilon6))));
+  }
+
+  SUBCASE("flat along Z, rotated 45 degrees around X") {
+	// The rotation about X does not move the origin, which lies on the
+	// rotated flat plane, so the ray still hits it at t=10.
+	const OrientedBoundingBox obb(
+		glm::dvec3(0.0),
+		glm::dmat3(glm::rotate(glm::radians(45.0), glm::dvec3(1.0, 0.0, 0.0))) *
+			glm::dmat3(glm::scale(glm::dvec3(1.0, 1.0, 0.0))));
+	std::optional<double> t;
+	CHECK_NOTHROW(t = IntersectionTests::rayOBBParametric(ray, obb));
+	REQUIRE(t);
+	CHECK(CesiumUtility::Math::equalsEpsilon(
+		*t,
+		10.0,
+		CesiumUtility::Math::Epsilon6));
+  }
+
+  SUBCASE("flat along X") {
+	// Flat box in the X=0 plane spanning Y,Z in [-1,1]. The ray lies in that
+	// plane and enters the box at Z=1, i.e. t=9.
+	const OrientedBoundingBox obb(
+		glm::dvec3(0.0),
+		glm::dmat3(glm::scale(glm::dvec3(0.0, 1.0, 1.0))));
+	std::optional<double> t;
+	CHECK_NOTHROW(t = IntersectionTests::rayOBBParametric(ray, obb));
+	REQUIRE(t);
+	CHECK(CesiumUtility::Math::equalsEpsilon(
+		*t,
+		9.0,
+		CesiumUtility::Math::Epsilon6));
+  }
+
+  SUBCASE("all axes zero") {
+	// The orientation cannot be recovered, so no intersection is reported.
+	const OrientedBoundingBox obb(glm::dvec3(0.0), glm::dmat3(0.0));
+	std::optional<double> t;
+	CHECK_NOTHROW(t = IntersectionTests::rayOBBParametric(ray, obb));
+	CHECK(!t);
+  }
+}
+
 TEST_CASE("IntersectionTests::raySphere") {
   struct TestCase {
     Ray ray;
