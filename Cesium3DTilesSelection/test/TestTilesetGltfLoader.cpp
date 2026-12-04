@@ -19,7 +19,6 @@
 #include <CesiumGltf/Model.h>
 #include <CesiumGltf/PropertyTablePropertyView.h>
 #include <CesiumGltf/PropertyTableView.h>
-#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <CesiumNativeTests/SimpleAssetAccessor.h>
 #include <CesiumNativeTests/SimpleAssetRequest.h>
 #include <CesiumNativeTests/SimpleAssetResponse.h>
@@ -61,8 +60,6 @@ auto testDataPath =
 } // namespace
 
 TEST_CASE("Test TilesetGltfLoader") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   SUBCASE("Loads tileset with REPLACE refinement") {
     auto loaderResult = createTilesetGltfLoader(
         testDataPath / "ReplacementTileset" / "root.tileset.gltf");

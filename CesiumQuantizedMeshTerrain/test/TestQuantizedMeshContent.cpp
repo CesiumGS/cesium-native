@@ -11,7 +11,6 @@
 #include <CesiumGltf/Mesh.h>
 #include <CesiumGltf/MeshPrimitive.h>
 #include <CesiumGltf/Model.h>
-#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <CesiumQuantizedMeshTerrain/QuantizedMeshLoader.h>
 #include <CesiumUtility/Math.h>
 
@@ -769,8 +768,6 @@ static void checkGltfSanity(const Model& model) {
 }
 
 TEST_CASE("Test converting quantized mesh to gltf with skirt") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   // mock context
   Ellipsoid ellipsoid = Ellipsoid::WGS84;
   CesiumGeometry::Rectangle rectangle(
@@ -1082,8 +1079,6 @@ TEST_CASE("Test converting quantized mesh to gltf with skirt") {
 }
 
 TEST_CASE("Test converting ill-formed quantized mesh") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   // mock context
   CesiumGeometry::Rectangle rectangle(
       glm::radians(-180.0),
