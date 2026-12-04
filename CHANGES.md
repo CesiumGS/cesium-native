@@ -6,6 +6,14 @@
 
 - `CesiumGltfConverters::registerAllConverterTypes` is now deprecated and no longer needs to be called. The built-in converters are registered automatically on first use of `GltfConverters`.
 
+##### Additions :tada:
+
+- Added `Uri::redactCredentials`, which replaces the values of credential query parameters such as `access_token` and `key` with `REDACTED`.
+
+##### Fixes :wrench:
+
+- Error messages for failed network requests no longer include Cesium ion access tokens and other credential query parameters from the request URL.
+
 ### v0.67.0 - 2026-12-01
 
 ##### Breaking Changes :mega:

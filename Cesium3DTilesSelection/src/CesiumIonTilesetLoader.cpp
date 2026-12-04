@@ -205,8 +205,9 @@ mainThreadHandleEndpointResponse(
   const std::string& requestUrl = pRequest->url();
   if (!pResponse) {
     TilesetContentLoaderResult<CesiumIonTilesetLoader> result;
-    result.errors.emplaceError(
-        fmt::format("No response received for asset request {}", requestUrl));
+    result.errors.emplaceError(fmt::format(
+        "No response received for asset request {}",
+        CesiumUtility::Uri::redactCredentials(requestUrl)));
     return externals.asyncSystem.createResolvedFuture(std::move(result));
   }
 
@@ -216,7 +217,7 @@ mainThreadHandleEndpointResponse(
     result.errors.emplaceError(fmt::format(
         "Received status code {} for asset response {}",
         statusCode,
-        requestUrl));
+        CesiumUtility::Uri::redactCredentials(requestUrl)));
     result.statusCode = statusCode;
     return externals.asyncSystem.createResolvedFuture(std::move(result));
   }
