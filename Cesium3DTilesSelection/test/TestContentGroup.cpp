@@ -16,7 +16,6 @@
 #include <CesiumGeospatial/Ellipsoid.h>
 #include <CesiumGeospatial/GlobeRectangle.h>
 #include <CesiumGeospatial/S2CellBoundingVolume.h>
-#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <CesiumNativeTests/SimpleAssetAccessor.h>
 #include <CesiumNativeTests/SimpleAssetRequest.h>
 #include <CesiumNativeTests/SimpleAssetResponse.h>
@@ -164,8 +163,6 @@ static ViewState zoomToTileset(const Tileset& tileset, int64_t group = -1) {
 }
 
 TEST_CASE("Test additive refinement with groups sanity check") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   std::vector<std::string> files{
       "tileset-nogroup.json",
       "tileset2.json",
@@ -345,8 +342,6 @@ TEST_CASE("Test additive refinement with groups sanity check") {
 }
 
 TEST_CASE("Test additive refinement with groups") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   std::vector<std::string> files{
       "tileset.json",
       "tileset2.json",

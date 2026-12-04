@@ -2,6 +2,10 @@
 
 ### ? - ?
 
+##### Deprecated :hourglass_flowing_sand:
+
+- `CesiumGltfConverters::registerAllConverterTypes` is now deprecated and no longer needs to be called. The built-in converters are registered automatically on first use of `GltfConverters`.
+
 ##### Additions :tada:
 
 - Added `Uri::redactCredentials`, which replaces the values of credential query parameters such as `access_token` and `key` with `REDACTED`.

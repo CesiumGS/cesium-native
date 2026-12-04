@@ -20,7 +20,6 @@
 #include <CesiumGltf/Model.h>
 #include <CesiumGltf/PropertyTablePropertyView.h>
 #include <CesiumGltf/PropertyTableView.h>
-#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <CesiumNativeTests/SimpleAssetAccessor.h>
 #include <CesiumNativeTests/SimpleAssetRequest.h>
 #include <CesiumNativeTests/SimpleAssetResponse.h>
@@ -62,8 +61,6 @@ auto testDataPath =
 } // namespace
 
 TEST_CASE("Test creating tileset json loader") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   SUBCASE("Create valid tileset json with REPLACE refinement") {
     auto loaderResult = createTilesetJsonLoader(
         testDataPath / "ReplaceTileset" / "tileset.json");
@@ -411,8 +408,6 @@ TEST_CASE("Test creating tileset json loader") {
 }
 
 TEST_CASE("Test loading individual tile of tileset json") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   SUBCASE("Load tile that has render content") {
     auto loaderResult = createTilesetJsonLoader(
         testDataPath / "ReplaceTileset" / "tileset.json");
