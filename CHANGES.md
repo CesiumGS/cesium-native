@@ -2,6 +2,10 @@
 
 ### ? - ?
 
+##### Fixes :wrench:
+
+- Fixed a bug in `GlobeRectangle::computeIntersection` that incorrectly returned `std::nullopt` when intersecting a rectangle that crosses the anti-meridian with a rectangle whose west edge is at -180 degrees.
+
 ##### Deprecated :hourglass_flowing_sand:
 
 - `CesiumGltfConverters::registerAllConverterTypes` is now deprecated and no longer needs to be called. The built-in converters are registered automatically on first use of `GltfConverters`.
