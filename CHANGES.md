@@ -6,6 +6,10 @@
 
 - `CesiumGltfConverters::registerAllConverterTypes` is now deprecated and no longer needs to be called. The built-in converters are registered automatically on first use of `GltfConverters`.
 
+##### Fixes :wrench:
+
+- Fixed a bug where, in SPZ files with spherical harmonics of degree 2 or 3, the lower-degree coefficients of every splat except the first were read from the wrong splat, resulting in noisy view-dependent colors.
+
 ### v0.67.0 - 2026-12-01
 
 ##### Breaking Changes :mega:
