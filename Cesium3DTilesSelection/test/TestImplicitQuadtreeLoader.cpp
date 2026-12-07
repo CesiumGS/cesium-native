@@ -14,7 +14,6 @@
 #include <CesiumGeospatial/S2CellID.h>
 #include <CesiumGltf/Extension3dTilesSubtree.h>
 #include <CesiumGltf/Model.h>
-#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <CesiumNativeTests/SimpleAssetAccessor.h>
 #include <CesiumNativeTests/SimpleAssetRequest.h>
 #include <CesiumNativeTests/SimpleAssetResponse.h>
@@ -59,8 +58,6 @@ CesiumGltf::Model createEmptySubtreeGltf() {
 } // namespace
 
 TEST_CASE("Test implicit quadtree loader") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
       std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
 
@@ -259,8 +256,6 @@ findTile(const std::vector<Tile>& children, const QuadtreeTileID& tileID) {
 } // namespace
 
 TEST_CASE("Test tile subdivision for implicit quadtree loader") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
       std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
 

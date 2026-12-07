@@ -35,7 +35,6 @@
 #include <CesiumGltf/Model.h>
 #include <CesiumGltf/Node.h>
 #include <CesiumGltf/Scene.h>
-#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <CesiumGltfReader/GltfReader.h>
 #include <CesiumImage/ImageAsset.h>
 #include <CesiumNativeTests/SimpleAssetAccessor.h>
@@ -356,8 +355,6 @@ CesiumGltf::Model createSparseMesh(const GlobeRectangle& rectangle) {
 } // namespace
 
 TEST_CASE("Test the manager can be initialized with correct loaders") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   // create mock tileset externals
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
       std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
@@ -450,8 +447,6 @@ TEST_CASE("Test the manager can be initialized with correct loaders") {
 }
 
 TEST_CASE("Test tile state machine") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   // create mock tileset externals
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
       std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
@@ -926,8 +921,6 @@ TEST_CASE("Test tile state machine") {
 }
 
 TEST_CASE("Test the tileset content manager's post processing for gltf") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   // create mock tileset externals
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
       std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
@@ -1919,8 +1912,6 @@ TEST_CASE("IPrepareRendererResources::prepareInLoadThread parameters") {
 }
 
 TEST_CASE("Test glTF modifier state machine") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   // create mock tileset externals
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
       std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
@@ -2067,8 +2058,6 @@ TEST_CASE("Test glTF modifier state machine") {
 }
 
 TEST_CASE("Test glTF modifier reapplies raster overlay attributes") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
       std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
   auto pMockedPrepareRendererResources =
@@ -2293,7 +2282,6 @@ TEST_CASE("Test glTF modifier preserves raster overlay mappings") {
     }
   };
 
-  CesiumGltfConverters::registerAllConverterTypes();
   auto pRenderer = std::make_shared<RecordingRenderer>();
   auto pModifier = std::make_shared<ReplacementModifier>();
   TilesetExternals externals{

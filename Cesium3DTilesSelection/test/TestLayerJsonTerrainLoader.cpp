@@ -16,7 +16,6 @@
 #include <CesiumGeospatial/Ellipsoid.h>
 #include <CesiumGeospatial/GeographicProjection.h>
 #include <CesiumGltf/Model.h>
-#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <CesiumNativeTests/SimpleAssetAccessor.h>
 #include <CesiumNativeTests/SimpleAssetRequest.h>
 #include <CesiumNativeTests/SimpleAssetResponse.h>
@@ -105,8 +104,6 @@ Future<TileLoadResult> loadTile(
 } // namespace
 
 TEST_CASE("Test create layer json terrain loader") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
       std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
 
@@ -582,8 +579,6 @@ TEST_CASE("Test create layer json terrain loader") {
 }
 
 TEST_CASE("Test load layer json tile content") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
       std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
 
@@ -948,8 +943,6 @@ TEST_CASE("Test load layer json tile content") {
 }
 
 TEST_CASE("Test creating tile children for layer json") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
       std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
 
