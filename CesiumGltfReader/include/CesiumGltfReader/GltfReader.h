@@ -13,6 +13,8 @@
 #include <CesiumJsonReader/IExtensionJsonHandler.h>
 #include <CesiumJsonReader/JsonReaderOptions.h>
 
+#include <rapidjson/document.h>
+
 #include <functional>
 #include <memory>
 #include <optional>
@@ -21,6 +23,36 @@
 #include <vector>
 
 namespace CesiumGltfReader {
+
+/**
+ * @brief Options for decoding SPZ data.
+ */
+struct CESIUMGLTFREADER_API SpzDecoderOptions {
+  /**
+   * @brief If true, all accessors will be forced to use the FLOAT component
+   * type, regardless of the original data type.
+   *
+   * As the `spz` library outputs float data directly, this option can avoid
+   * unnecessary conversions to other component types.
+   */
+  bool forceFloatAccessors = false;
+
+  /**
+   * @brief If true, the `KHR_gaussian_splatting:OPACITY` accessor will have
+   * the sigmoid function applied to its values.
+   *
+   * Disabling this will pass the opacity values from `spz` directly to the glTF
+   * accessor. This setting does not affect the alpha component of `COLOR_0`,
+   * which will always have the transformation applied.
+   */
+  bool applySigmoidToOpacity = true;
+
+  /**
+   * @brief If true, `KHR_gaussian_splatting:SCALE` values will be preserved in
+   * their logarithmic form, without applying any conversion.
+   */
+  bool preserveLogScaleValues = false;
+};
 
 /**
  * @brief The result of reading a glTF model with @ref GltfReader::readGltf.
@@ -162,6 +194,11 @@ struct CESIUMGLTFREADER_API GltfReaderOptions {
    * that appear in a glTF mesh primitive.
    */
   MeshPrimitiveModeOptions primitiveModeOptions;
+
+  /**
+   * @brief Options for decoding SPZ data.
+   */
+  SpzDecoderOptions spzDecoderOptions;
 };
 
 /**
@@ -199,7 +236,7 @@ public:
    * @brief Read a glTF or binary glTF (GLB) from a buffer and then resolve
    * external references.
    *
-   * @param data The data bytes of the glTF file
+   * @param data The data bytes of the glTF file.
    * @param asyncSystem The async system to use for resolving external data.
    * @param headers http headers needed to make the request.
    * @param pAssetAccessor The asset accessor to use to make the necessary
@@ -231,6 +268,26 @@ public:
       const std::span<const std::byte>& data,
       const CesiumAsync::AsyncSystem& asyncSystem,
       const std::vector<CesiumAsync::IAssetAccessor::THeader>& headers,
+      const std::shared_ptr<CesiumAsync::IAssetAccessor>& pAssetAccessor,
+      const std::string& baseUrl = {},
+      const GltfReaderOptions& options = GltfReaderOptions()) const;
+
+  /**
+   * @brief Read a glTF from a `rapidjson::Document` and then resolve external
+   * references.
+   *
+   * @param document The `rapidjson::Document`.
+   * @param asyncSystem The async system to use for resolving external data.
+   * @param headers http headers needed to make the request.
+   * @param pAssetAccessor The asset accessor to use to make the necessary
+   * requests.
+   * @param baseUrl The url to which all external urls are relative
+   * @param options Options for how to read the glTF.
+   */
+  CesiumAsync::Future<GltfReaderResult> readGltfAndExternalData(
+      const rapidjson::Document& document,
+      const CesiumAsync::AsyncSystem& asyncSystem,
+      const CesiumAsync::HttpHeaders& headers,
       const std::shared_ptr<CesiumAsync::IAssetAccessor>& pAssetAccessor,
       const std::string& baseUrl = {},
       const GltfReaderOptions& options = GltfReaderOptions()) const;

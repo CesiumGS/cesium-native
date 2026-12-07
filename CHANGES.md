@@ -2,13 +2,91 @@
 
 ### ? - ?
 
-##### Additions :tada:
+##### Deprecated :hourglass_flowing_sand:
 
-- The `CesiumVectorOverlays::VectorTilesRasterOverlay` now supports styling via specifying a `VectorStylingProvider` through the `pStylingProvider` parameter in `VectorTilesRasterOverlayOptions`.
+- `CesiumGltfConverters::registerAllConverterTypes` is now deprecated and no longer needs to be called. The built-in converters are registered automatically on first use of `GltfConverters`.
 
 ##### Fixes :wrench:
 
 - Fixed a bug where a tile's level of detail could be driven by a view that cannot see it. In a view group mixing a wide and a narrow field of view, every tile the wide view saw was refined to the narrow view's screen-space error, visiting far more tiles than either view renders.
+
+### v0.67.0 - 2026-12-01
+
+##### Breaking Changes :mega:
+
+- `Cesium3DTiles`, `Cesium3DTilesReader`, and `Cesium3DTilesWriter` have been renamed to `CesiumTilesetJson`, `CesiumTilesetJsonReader`, and `CesiumTilesetJsonWriter` respectively.
+- `Cesium3DTilesContent::GltfConverters` and its related classes have been moved to the new `CesiumGltfConverters` library.
+  - `registerAllTileContentTypes` has been renamed to `registerAllConverterTypes`.
+- `Cesium3DTilesContent` has been renamed to `Cesium3DTiles`.
+- `BoundingVolume` and `TileRefine` have been moved from `Cesium3DTilesSelection` to `Cesium3DTiles`.
+- `Cesium3DTiles::SubtreeAvailability` now follows the `3DTILES_subtree` extension in glTF 2.1:
+  - The `SubtreeAvailability` constructor now takes a single `AvailabilityView` for content availability and a `CesiumGltf::Model` to represent the subtree.
+  - `getSubtree` has been replaced by `getModel` to retrieve the underlying glTF representation of the subtree.
+  - Removed `contentId` from the `isContentAvailable` and `setContentAvailable` overloads.
+- `SubtreeAvailability::fromSubtree` and `SubtreeAvailability::loadSubtree` now use `CesiumUtility::Result` instead of `std::optional`.
+- `ViewStateMeasureDelegate::computeSelectionMeasure` now takes the view state as an argument.
+- SPZ color components are no longer automatically converted to the `FLOAT` component type when read. To replicate the previous behavior, set `options.spzDecoderOptions.forceFloatAccessors` to `true` on `GltfReaderOptions`.
+
+##### Additions :tada:
+
+- Added support for loading glTF 2.1 models as tilesets through `Cesium3DTilesSelection::Tileset` via URL.
+- Added `fromGltf` method to `Cesium3DTiles::SubtreeAvailability` to construct an instance from a glTF 2.1 subtree.
+- Added overloads to `SubtreeFileReader::load` and `GltfReader::readGltfAndExternalData` to accept JSONs that have been already parsed as `rapidjson::Document`s.
+- Added `getBoundingVolumeTransform` and `setBoundingVolumeTransform` to `CesiumGltfContent::GltfUtilities` to interact with transforms on `CesiumGltf::BoundingVolume`s.
+- Added `Cesium3DTiles::getBoundingVolume` methods to create a `Cesium3DTiles::BoundingVolume` from either `CesiumTilesetJson::BoundingVolume` or `CesiumGltf::BoundingVolume`.
+- Added `Cesium3DTiles::FileFormat`, which provides utility for inferring supported 3D Tiles content types from binary and JSON payloads.
+- Added the `group` property from a tile's content to `Cesium3DTilesSelection::Tile`.
+- Added `Cesium3DTilesSelection::ViewStateVisibilityDelegate`, which can be specified on a `ViewState` for conditional control over whether to display a tile's content.
+- Added `RasterOverlayCollection::updateTileOverlaysForReplacedContent` and `RasterMappedTo3DTile::prepareForReplacedContent`, which update a tile's raster overlay mappings after its content is replaced, such as by a `GltfModifier`.
+- SPZ decoder now matches the `KHR_gaussian_splatting` specification more accurately, including support for `KHR_gaussian_splatting:OPACITY` and `KHR_gaussian_splatting:SH_DEGREE_0_COEF_0` attributes, and component types other than `FLOAT` where allowed by the specification.
+
+##### Fixes :wrench:
+
+- Fixed a crash in `TilesetJsonLoader` when a `.cmpt` tile failed to convert with only warnings and produced no glTF model. The tile now fails to load instead of dereferencing an empty `std::optional`.
+- Fixed `CesiumCurl::CurlAssetAccessor` ignoring `allowDirectoryCreation` on macOS, causing uploads to `file:` URLs in missing directories to fail.
+- `CesiumVectorOverlays::VectorTilesRasterOverlay` now builds its geographic projection from the overlay ellipsoid instead of a hardcoded WGS84 ellipsoid. A hardcoded ellipsoid can disagree with the one stored by the host, which creates an extra texture-coordinate set and can crash when this overlay is combined with another geographic overlay.
+- Fixed bugs and potential crashes when using the `GltfModifier` on a tileset with raster overlays (such as cartographic polygons).
+- Fixed a rare lost wakeup in `Future::waitInMainThread` and `SharedFuture::waitInMainThread` that could cause them to hang if the future resolved just as the wait began.
+- Fixed potential integer overflow and out-of-bounds write while dequantizing glTFs using `KHR_mesh_quantization`.
+- Fixed potential integer overflow and out-of-bounds write while decoding JPEG images.
+- Blend2D runtime will now always be initialized before use, resolving access violation issues when Cesium Native was built with static linking and aggressive unused code optimization (particularly Unity WebGL builds).
+- Fixed treatment of relative paths to external assets in i3dm files' .glb content.
+- Fixed potential integer overflow and out-of-bounds write while combining quadtree raster overlay tiles with inconsistent image dimensions.
+
+### v0.66.0 - 2026-11-02
+
+##### Breaking Changes :mega:
+
+- The classes associated with `KHR_implicit_shapes` have been renamed from `Shape`, `Box`, `Capsule`, `Cylinder`, `Sphere` to `ExtensionKhrImplicitShapesShape`, `ExtensionKhrImplicitShapesBox`, `ExtensionKhrImplicitShapesCapsule`, `ExtensionKhrImplicitShapesCylinder`, `ExtensionKhrImplicitShapesSphere` to deconflict with the shape classes generated for glTF 2.1.
+
+##### Additions :tada:
+
+- Added experimental support for glTF 2.1 and 3D Tiles 2.0 in `CesiumGltf`, `CesiumGltfReader`, and `CesiumGltfWriter`.
+- Added a `CESIUM_DISABLE_SPZ` CMake option to build Cesium Native without Niantic SPZ support.
+- Added support for the new `statistics` property under `ExtensionModelExtStructuralMetadata` in `CesiumGltf`, `CesiumGltfReader`, and `CesiumGltfWriter`.
+
+##### Fixes :wrench:
+
+- Fixed potential integer overflow and out-of-bounds write while decoding glTFs using `EXT_meshopt_compression`.
+- Fixed a heap overflow when decoding Draco-compressed glTFs whose attributes declare a different number of components than the corresponding accessor.
+- Fixed decoding of Draco-compressed glTFs with invalid index accessor component types or incorrectly normalized index accessors.
+- Fixed a dangling `VectorStyle` reference in `GeoJsonDocumentRasterOverlay` when the GeoJSON root object is a single `Feature`, which could cause features to be rendered with the wrong style or crash.
+
+### v0.65.0 - 2026-10-01
+
+##### Breaking Changes :mega:
+
+- `Cesium3DTilesSelection::ViewState` can be supplied a delegate that computes a general tile error measure. The interface for setting a fixed geometric error in the `ViewState` object has been removed; that functionality can be implemented instead using the delegate.
+
+##### Additions :tada:
+
+- Added support for the `GS_3DT` reality data type in `ITwinRealityDataContentLoader`.
+- Added support for styling on `CesiumVectorOverlays::VectorTilesRasterOverlay` by specifying a `VectorStylingProvider` through the `pStylingProvider` parameter in `VectorTilesRasterOverlayOptions`.
+
+##### Fixes :wrench:
+
+- Fixed PNTS conversion to reject section lengths that exceed the declared tile byte length.
+- Fixed potential out-of-bounds access while decoding Draco-compressed glTFs.
 
 ### v0.64.0 - 2026-09-01
 

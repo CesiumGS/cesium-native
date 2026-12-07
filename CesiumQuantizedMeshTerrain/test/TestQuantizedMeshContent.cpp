@@ -1,4 +1,3 @@
-#include <Cesium3DTilesContent/registerAllTileContentTypes.h>
 #include <CesiumGeometry/QuadtreeTileID.h>
 #include <CesiumGeometry/QuadtreeTilingScheme.h>
 #include <CesiumGeometry/Rectangle.h>
@@ -34,7 +33,6 @@
 #include <utility>
 #include <vector>
 
-using namespace Cesium3DTilesContent;
 using namespace CesiumGeometry;
 using namespace CesiumGeospatial;
 using namespace CesiumGltf;
@@ -770,8 +768,6 @@ static void checkGltfSanity(const Model& model) {
 }
 
 TEST_CASE("Test converting quantized mesh to gltf with skirt") {
-  registerAllTileContentTypes();
-
   // mock context
   Ellipsoid ellipsoid = Ellipsoid::WGS84;
   CesiumGeometry::Rectangle rectangle(
@@ -1083,8 +1079,6 @@ TEST_CASE("Test converting quantized mesh to gltf with skirt") {
 }
 
 TEST_CASE("Test converting ill-formed quantized mesh") {
-  registerAllTileContentTypes();
-
   // mock context
   CesiumGeometry::Rectangle rectangle(
       glm::radians(-180.0),
