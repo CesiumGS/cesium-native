@@ -1696,7 +1696,8 @@ TEST_CASE("Test quantized mesh with out-of-range indices") {
     CHECK(result.errors.hasErrors());
   }
 
-  SUBCASE("Rejects a high-water mark index encoding that grows past vertexCount") {
+  SUBCASE(
+      "Rejects a high-water mark index encoding that grows past vertexCount") {
     std::fill(
         mesh16.vertexData.indices.begin(),
         mesh16.vertexData.indices.end(),
