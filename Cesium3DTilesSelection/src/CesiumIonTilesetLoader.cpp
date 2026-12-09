@@ -216,7 +216,7 @@ mainThreadLoad3dTilesFromAssetEndpoint(
                            headerChangeListener =
                                std::move(headerChangeListener)](
                               const std::shared_ptr<CesiumAsync::IAssetRequest>&
-                                  pCompletedRequest) {
+                                  pCompletedRequest) mutable {
         const CesiumAsync::IAssetResponse* pResponse =
             pCompletedRequest->response();
         const std::string& requestUrl = pCompletedRequest->url();
@@ -302,7 +302,8 @@ mainThreadLoad3dTilesFromAssetEndpoint(
                    ionLoaderParameters = std::move(ionLoaderParameters),
                    requestHeaders,
                    loaderHeaders = pCompletedRequest->headers(),
-                   ellipsoid](CesiumGltfReader::GltfReaderResult&& gltfResult) {
+                   ellipsoid](
+                      CesiumGltfReader::GltfReaderResult&& gltfResult) mutable {
                     return createAndWrapTilesetGltfLoader(
                         std::move(gltfResult),
                         asyncSystem,
@@ -330,11 +331,22 @@ mainThreadLoad3dTilesFromAssetEndpoint(
         }
 
         TilesetContentLoaderResult<CesiumIonTilesetLoader> result;
+        std::string typeString = "an unrecognized format";
+        switch (type) {
+        case FileFormat::Type::LayerJson:
+          typeString = "layer.json";
+          break;
+        case FileFormat::Type::GeoJson:
+          typeString = "GeoJSON";
+          break;
+        default:
+          break;
+        }
         result.errors.emplaceError(fmt::format(
-            "Unsupported type for requested 3D Tiles content {}",
-            statusCode,
-            requestUrl));
-        result.statusCode = statusCode;
+            "Cesium ion asset at {} is {}, even though the reported asset type "
+            "is 3D Tiles.",
+            requestUrl,
+            typeString));
         return asyncSystem.createResolvedFuture(std::move(result));
       });
 }
