@@ -143,9 +143,18 @@ int32_t zigZagDecode(int32_t value) noexcept {
   return (value >> 1) ^ (-(value & 1));
 }
 
-// Decodes high-water-mark encoded indices. Returns false if any decoded index
-// is not less than `vertexCount`. Like CesiumJS, the subtraction wraps in the
-// encoded index type, so encoders that rely on wrap-around are supported.
+/**
+ * @brief Decodes high-water mark encoded indices and writes them into the
+ * target buffer. Like CesiumJS, the subtraction wraps in the encoded index
+ * type, so encoders that rely on wrap-around are supported.
+ *
+ * @param encoded The encoded indices.
+ * @param decoded The buffer to write the decoded indices into.
+ * @param vertexCount The number of vertices in the mesh.
+ *
+ * @returns True if decoding was successful, or false not all indices could be
+ * decoded (due out-of-range values).
+ */
 template <class E, class D>
 bool decodeIndices(
     const std::span<const E>& encoded,
@@ -177,9 +186,9 @@ bool edgeIndicesInRange(
     uint32_t vertexCount) noexcept {
   size_t count = edgeIndicesBuffer.size() / sizeof(E);
   for (size_t i = 0; i < count; ++i) {
-    E index = 0;
-    std::memcpy(&index, edgeIndicesBuffer.data() + i * sizeof(E), sizeof(E));
-    if (uint32_t(index) >= vertexCount) {
+    auto* pIndex =
+        reinterpret_cast<const E*>(edgeIndicesBuffer.data() + i * sizeof(E));
+    if (uint32_t(*pIndex) >= vertexCount) {
       return false;
     }
   }
@@ -196,14 +205,25 @@ bool allEdgeIndicesInRange(
          edgeIndicesInRange<E>(meshView.northEdgeIndicesBuffer, vertexCount);
 }
 
-// Number of skirt indices generated for an edge with `edgeVertexCount`
-// vertices.
+/**
+ * @brief Computes the number of skirt indices generated for an edge with the
+ * given number of vertices.
+ */
 constexpr uint64_t computeSkirtIndicesCount(uint64_t edgeVertexCount) noexcept {
   return edgeVertexCount > 0 ? (edgeVertexCount - 1) * 6 : 0;
 }
 
-// Returns true if `count` elements of `elementSize` bytes fit in `data`
-// starting at `readIndex`.
+/**
+ * @brief Whether the desired number of elements fit in the given buffer at the
+ * starting index.
+ *
+ * @param data The data buffer.
+ * @param readIndex The starting index in the buffer.
+ * @param count The number of elements.
+ * @param elementSize The size of each element in bytes.
+ *
+ * @returns True if the elements fit in the buffer, false otherwise.
+ */
 bool fitsInData(
     const std::span<const std::byte>& data,
     size_t readIndex,
