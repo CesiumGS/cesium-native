@@ -11,7 +11,6 @@
 #include <CesiumGltf/Mesh.h>
 #include <CesiumGltf/MeshPrimitive.h>
 #include <CesiumGltf/Model.h>
-#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <CesiumQuantizedMeshTerrain/QuantizedMeshLoader.h>
 #include <CesiumUtility/Math.h>
 
@@ -24,6 +23,7 @@
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -769,8 +769,6 @@ static void checkGltfSanity(const Model& model) {
 }
 
 TEST_CASE("Test converting quantized mesh to gltf with skirt") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   // mock context
   Ellipsoid ellipsoid = Ellipsoid::WGS84;
   CesiumGeometry::Rectangle rectangle(
@@ -1082,8 +1080,6 @@ TEST_CASE("Test converting quantized mesh to gltf with skirt") {
 }
 
 TEST_CASE("Test converting ill-formed quantized mesh") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   // mock context
   CesiumGeometry::Rectangle rectangle(
       glm::radians(-180.0),
@@ -1653,5 +1649,165 @@ TEST_CASE("Test converting ill-formed quantized mesh") {
         QuantizedMeshLoader::load(tileID, boundingVolume, "url", data, false);
 
     REQUIRE(loadResult.model == std::nullopt);
+  }
+}
+
+TEST_CASE("Test quantized mesh with out-of-range indices") {
+  CesiumGeometry::Rectangle rectangle(
+      glm::radians(-180.0),
+      glm::radians(-90.0),
+      glm::radians(180.0),
+      glm::radians(90.0));
+  QuadtreeTilingScheme tilingScheme(rectangle, 2, 1);
+  QuadtreeTileID tileID(10, 0, 0);
+  CesiumGeometry::Rectangle tileRectangle =
+      tilingScheme.tileToRectangle(tileID);
+  BoundingRegion boundingVolume = BoundingRegion(
+      GlobeRectangle(
+          tileRectangle.minimumX,
+          tileRectangle.minimumY,
+          tileRectangle.maximumX,
+          tileRectangle.maximumY),
+      0.0,
+      0.0,
+      Ellipsoid::WGS84);
+
+  auto load = [&](const auto& quantizedMesh) {
+    std::vector<std::byte> bin = convertQuantizedMeshToBinary(quantizedMesh);
+    return QuantizedMeshLoader::load(
+        tileID,
+        boundingVolume,
+        "url",
+        std::span<const std::byte>(bin.data(), bin.size()),
+        false);
+  };
+
+  QuantizedMesh<uint16_t> mesh16 =
+      createGridQuantizedMesh<uint16_t>(boundingVolume, 3, 3);
+  uint16_t vertexCount16 = static_cast<uint16_t>(mesh16.vertexData.u.size());
+
+  SUBCASE("Rejects a 16-bit triangle index that wraps past vertexCount") {
+    // After two zero codes, highest == 2, so this decodes to vertexCount.
+    mesh16.vertexData.indices[0] = 0;
+    mesh16.vertexData.indices[1] = 0;
+    mesh16.vertexData.indices[2] = static_cast<uint16_t>(2 - vertexCount16);
+    QuantizedMeshLoadResult result = load(mesh16);
+    CHECK(result.model == std::nullopt);
+    CHECK(result.errors.hasErrors());
+  }
+
+  SUBCASE(
+      "Rejects a high-water mark index encoding that grows past vertexCount") {
+    std::fill(
+        mesh16.vertexData.indices.begin(),
+        mesh16.vertexData.indices.end(),
+        uint16_t(0));
+    REQUIRE(mesh16.vertexData.indices.size() > vertexCount16);
+    QuantizedMeshLoadResult result = load(mesh16);
+    CHECK(result.model == std::nullopt);
+    CHECK(result.errors.hasErrors());
+  }
+
+  SUBCASE("Rejects a 32-bit triangle index that wraps past vertexCount") {
+    QuantizedMesh<uint32_t> mesh32 =
+        createGridQuantizedMesh<uint32_t>(boundingVolume, 300, 300);
+    uint32_t vertexCount32 = static_cast<uint32_t>(mesh32.vertexData.u.size());
+    mesh32.vertexData.indices[0] = 0;
+    mesh32.vertexData.indices[1] = 0;
+    mesh32.vertexData.indices[2] = 2u - vertexCount32;
+    QuantizedMeshLoadResult result = load(mesh32);
+    CHECK(result.model == std::nullopt);
+    CHECK(result.errors.hasErrors());
+  }
+
+  SUBCASE("Rejects an out-of-range edge index on each edge") {
+    for (std::vector<uint16_t> MeshData<uint16_t>::*edge :
+         {&MeshData<uint16_t>::westIndices,
+          &MeshData<uint16_t>::southIndices,
+          &MeshData<uint16_t>::eastIndices,
+          &MeshData<uint16_t>::northIndices}) {
+      QuantizedMesh<uint16_t> mesh = mesh16;
+      (mesh.vertexData.*edge)[1] = vertexCount16;
+      QuantizedMeshLoadResult result = load(mesh);
+      CHECK(result.model == std::nullopt);
+      CHECK(result.errors.hasErrors());
+    }
+  }
+
+  SUBCASE("Rejects an out-of-range 32-bit edge index") {
+    QuantizedMesh<uint32_t> mesh32 =
+        createGridQuantizedMesh<uint32_t>(boundingVolume, 300, 300);
+    mesh32.vertexData.westIndices[1] =
+        static_cast<uint32_t>(mesh32.vertexData.u.size());
+    QuantizedMeshLoadResult result = load(mesh32);
+    CHECK(result.model == std::nullopt);
+    CHECK(result.errors.hasErrors());
+  }
+
+  SUBCASE("Rejects counts that are too large for the tile") {
+    std::vector<std::byte> bin = convertQuantizedMeshToBinary(mesh16);
+    size_t vertexCountOffset = sizeof(QuantizedMeshHeader);
+    size_t triangleCountOffset = vertexCountOffset + sizeof(uint32_t) +
+                                 size_t(vertexCount16) * 3 * sizeof(uint16_t);
+    size_t westCountOffset =
+        triangleCountOffset + sizeof(uint32_t) +
+        mesh16.vertexData.indices.size() * sizeof(uint16_t);
+
+    auto loadWithCount = [&](size_t offset, uint32_t value) {
+      std::vector<std::byte> patched = bin;
+      std::memcpy(patched.data() + offset, &value, sizeof(value));
+      return QuantizedMeshLoader::load(
+          tileID,
+          boundingVolume,
+          "url",
+          std::span<const std::byte>(patched.data(), patched.size()),
+          false);
+    };
+
+    auto readCount = [&](size_t offset) {
+      uint32_t value = 0;
+      std::memcpy(&value, bin.data() + offset, sizeof(value));
+      return value;
+    };
+    REQUIRE(readCount(vertexCountOffset) == vertexCount16);
+    REQUIRE(
+        readCount(triangleCountOffset) * 3 == mesh16.vertexData.indices.size());
+    REQUIRE(readCount(westCountOffset) == mesh16.vertexData.westIndices.size());
+
+    for (const auto& [offset, value] :
+         {std::pair{vertexCountOffset, std::numeric_limits<uint32_t>::max()},
+          // triangleCount * 3 wraps to 2 in uint32_t
+          std::pair{triangleCountOffset, 0x55555556u},
+          std::pair{westCountOffset, std::numeric_limits<uint32_t>::max()}}) {
+      QuantizedMeshLoadResult result = loadWithCount(offset, value);
+      CHECK(result.model == std::nullopt);
+      CHECK(result.errors.hasErrors());
+    }
+  }
+
+  SUBCASE("Accepts a tile with an empty edge") {
+    size_t southCount = mesh16.vertexData.southIndices.size();
+    size_t eastCount = mesh16.vertexData.eastIndices.size();
+    size_t northCount = mesh16.vertexData.northIndices.size();
+    mesh16.vertexData.westIndices.clear();
+    QuantizedMeshLoadResult result = load(mesh16);
+    REQUIRE(!result.errors.hasErrors());
+    REQUIRE(result.model != std::nullopt);
+
+    const CesiumGltf::Model& model = *result.model;
+    const CesiumGltf::MeshPrimitive& primitive =
+        model.meshes.front().primitives.front();
+    AccessorView<uint16_t> indices(model, primitive.indices);
+    REQUIRE(indices.status() == AccessorViewStatus::Valid);
+    CHECK(
+        size_t(indices.size()) ==
+        mesh16.vertexData.indices.size() +
+            ((southCount - 1) + (eastCount - 1) + (northCount - 1)) * 6);
+    AccessorView<glm::vec3> positions(
+        model,
+        primitive.attributes.at("POSITION"));
+    CHECK(
+        size_t(positions.size()) ==
+        vertexCount16 + southCount + eastCount + northCount);
   }
 }

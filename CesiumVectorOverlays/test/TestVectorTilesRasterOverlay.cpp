@@ -6,7 +6,6 @@
 #include <CesiumGeospatial/BoundingRegion.h>
 #include <CesiumGeospatial/GeographicProjection.h>
 #include <CesiumGeospatial/GlobeRectangle.h>
-#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <CesiumImage/ImageAsset.h>
 #include <CesiumNativeTests/FileAccessor.h>
 #include <CesiumNativeTests/SimpleTaskProcessor.h>
@@ -35,8 +34,6 @@ using namespace CesiumVectorOverlays;
 using namespace CesiumVectorData;
 
 TEST_CASE("Test VectorTilesRasterOverlay polylines") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   const std::filesystem::path dataPath =
       std::filesystem::path(CesiumVectorOverlays_TEST_DATA_DIR);
   const std::filesystem::path inputPath =
@@ -110,8 +107,6 @@ TEST_CASE("Test VectorTilesRasterOverlay polylines") {
 }
 
 TEST_CASE("Test VectorTilesRasterOverlay polygons") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   const std::filesystem::path dataPath =
       std::filesystem::path(CesiumVectorOverlays_TEST_DATA_DIR);
   const std::filesystem::path inputPath =
@@ -323,8 +318,6 @@ public:
 } // namespace
 
 TEST_CASE("VectorTilesRasterOverlay works with a styling provider") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   const glm::dvec2 imageSize(256, 256);
   const std::filesystem::path dataPath =
       std::filesystem::path(CesiumVectorOverlays_TEST_DATA_DIR);
@@ -400,8 +393,6 @@ TEST_CASE("VectorTilesRasterOverlay works with a styling provider") {
 
 TEST_CASE(
     "VectorTilesRasterOverlay vienna-streets benchmark" * doctest::skip()) {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   const std::filesystem::path dataPath =
       std::filesystem::path(CesiumVectorOverlays_TEST_DATA_DIR);
   const std::filesystem::path inputPath =

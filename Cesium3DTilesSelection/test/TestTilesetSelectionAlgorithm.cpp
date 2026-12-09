@@ -16,7 +16,6 @@
 #include <CesiumGeospatial/Ellipsoid.h>
 #include <CesiumGeospatial/GlobeRectangle.h>
 #include <CesiumGeospatial/S2CellBoundingVolume.h>
-#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <CesiumNativeTests/SimpleAssetAccessor.h>
 #include <CesiumNativeTests/SimpleAssetRequest.h>
 #include <CesiumNativeTests/SimpleAssetResponse.h>
@@ -142,8 +141,6 @@ static ViewState zoomToTileset(const Tileset& tileset) {
 }
 
 TEST_CASE("Test replace refinement for render") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   // initialize REPLACE tileset
   //
   //				   parent.b3dm
@@ -587,8 +584,6 @@ TEST_CASE("Test replace refinement for render") {
 }
 
 TEST_CASE("Test additive refinement") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   std::filesystem::path path = testDataPath / "AddTileset";
   std::vector<std::string> files{
       "tileset.json",
@@ -762,8 +757,6 @@ TEST_CASE("Test additive refinement") {
 
 TEST_CASE("Render any tiles even when one of children can't be rendered for "
           "additive refinement") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   std::filesystem::path path = testDataPath / "ErrorChildrenAddTileset";
   std::vector<std::string> files{
       "tileset.json",
@@ -864,8 +857,6 @@ TEST_CASE("Render any tiles even when one of children can't be rendered for "
 }
 
 TEST_CASE("Test multiple frustums") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   std::filesystem::path path = testDataPath / "ReplaceTileset";
   std::vector<std::string> files{
       "tileset.json",
@@ -1209,8 +1200,6 @@ TEST_CASE("Can load example tileset.json from 3DTILES_bounding_volume_S2 "
 }
 
 TEST_CASE("Makes metadata available once root tile is loaded") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   std::filesystem::path path = testDataPath / "WithMetadata";
   std::vector<std::string> files{
       "tileset.json",
@@ -1265,8 +1254,6 @@ TEST_CASE("Makes metadata available once root tile is loaded") {
 }
 
 TEST_CASE("Makes metadata available on external tilesets") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   std::filesystem::path path = testDataPath / "WithMetadata";
   std::vector<std::string> files{
       "tileset.json",
@@ -1336,8 +1323,6 @@ TEST_CASE("Makes metadata available on external tilesets") {
 }
 
 TEST_CASE("Allows access to material variants") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   std::filesystem::path path = testDataPath / "MaterialVariants";
   std::vector<std::string> files{"tileset.json", "parent.b3dm"};
 
@@ -1419,8 +1404,6 @@ TEST_CASE("Allows access to material variants") {
 }
 
 TEST_CASE("Allows access to material variants in an external schema") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   std::filesystem::path path = testDataPath / "MaterialVariants";
   std::vector<std::string> files{
       "tileset-external-schema.json",
@@ -1515,8 +1498,6 @@ TEST_CASE("Allows access to material variants in an external schema") {
 }
 
 TEST_CASE("Future from loadSchema rejects if schemaUri can't be loaded") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   std::filesystem::path path = testDataPath / "MaterialVariants";
   std::vector<std::string> files{"tileset-external-schema.json", "parent.b3dm"};
 
@@ -1736,8 +1717,6 @@ TEST_CASE("An unconditionally-refined tile is not rendered") {
 }
 
 TEST_CASE("Additive-refined tiles are added to the tilesFadingOut array") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   std::filesystem::path path = testDataPath / "AdditiveThreeLevels";
   std::vector<std::string> files{"tileset.json", "content.b3dm"};
 
@@ -1822,8 +1801,6 @@ public:
 };
 
 TEST_CASE("Test ErrorMeasureHandler") {
-  CesiumGltfConverters::registerAllConverterTypes();
-
   std::filesystem::path path = testDataPath / "AdditiveThreeLevels";
   std::vector<std::string> files{"tileset.json", "content.b3dm"};
 

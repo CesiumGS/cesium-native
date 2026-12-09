@@ -27,7 +27,7 @@ public:
    * same index.
    * @returns A future that resolves to a vector of optional PointStyle
    * objects, one for each point feature. The vector should be the same size as
-   * `featureIds and `points`. If `std::nullopt` is provided for a feature, the
+   * `featureIds` and `points`. If `std::nullopt` is provided for a feature, the
    * feature will use the default style. If the returned vector is empty or does
    * not match the size of `featureIds` and `points`, the default style will be
    * used for all features.

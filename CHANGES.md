@@ -2,6 +2,16 @@
 
 ### ? - ?
 
+##### Fixes :wrench:
+
+- `QuantizedMeshLoader` now rejects quantized-mesh tiles with out-of-range triangle or edge indices instead of reading and writing out of bounds. It also handles empty edges and guards against overflow in vertex and index counts.
+
+##### Deprecated :hourglass_flowing_sand:
+
+- `CesiumGltfConverters::registerAllConverterTypes` is now deprecated and no longer needs to be called. The built-in converters are registered automatically on first use of `GltfConverters`.
+
+### v0.67.0 - 2026-12-01
+
 ##### Breaking Changes :mega:
 
 - `Cesium3DTiles`, `Cesium3DTilesReader`, and `Cesium3DTilesWriter` have been renamed to `CesiumTilesetJson`, `CesiumTilesetJsonReader`, and `CesiumTilesetJsonWriter` respectively.
@@ -19,7 +29,7 @@
 
 ##### Additions :tada:
 
-- Added support for loading glTF 2.1 models as tilesets through `Cesium3DTilesSelection::Tileset`.
+- Added support for loading glTF 2.1 models as tilesets through `Cesium3DTilesSelection::Tileset` via URL.
 - Added `fromGltf` method to `Cesium3DTiles::SubtreeAvailability` to construct an instance from a glTF 2.1 subtree.
 - Added overloads to `SubtreeFileReader::load` and `GltfReader::readGltfAndExternalData` to accept JSONs that have been already parsed as `rapidjson::Document`s.
 - Added `getBoundingVolumeTransform` and `setBoundingVolumeTransform` to `CesiumGltfContent::GltfUtilities` to interact with transforms on `CesiumGltf::BoundingVolume`s.
@@ -41,6 +51,7 @@
 - Fixed potential integer overflow and out-of-bounds write while decoding JPEG images.
 - Blend2D runtime will now always be initialized before use, resolving access violation issues when Cesium Native was built with static linking and aggressive unused code optimization (particularly Unity WebGL builds).
 - Fixed treatment of relative paths to external assets in i3dm files' .glb content.
+- Fixed potential integer overflow and out-of-bounds write while combining quadtree raster overlay tiles with inconsistent image dimensions.
 
 ### v0.66.0 - 2026-11-02
 
