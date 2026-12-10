@@ -48,29 +48,8 @@ public:
       const CesiumGeospatial::Ellipsoid& ellipsoid CESIUM_DEFAULT_ELLIPSOID);
 
 protected:
-  /**
-   * @brief Creates a loader for the given Cesium ion endpoint URL.
-   *
-   * This may be called from any thread. The endpoint cache and Cesium ion
-   * endpoint response are always processed in the main thread.
-   */
   static CesiumAsync::Future<TilesetContentLoaderResult<CesiumIonTilesetLoader>>
   createLoader(
-      const TilesetExternals& externals,
-      const TilesetContentOptions& contentOptions,
-      const std::string& url,
-      const std::string& ionAccessToken,
-      bool needsAuthHeader,
-      const AuthorizationHeaderChangeListener& headerChangeListener,
-      bool showCreditsOnScreen,
-      const CesiumGeospatial::Ellipsoid& ellipsoid CESIUM_DEFAULT_ELLIPSOID);
-
-  /**
-   * @brief Same as {@link createLoader}, but must be called from the main
-   * thread because it accesses the (unsynchronized) endpoint cache.
-   */
-  static CesiumAsync::Future<TilesetContentLoaderResult<CesiumIonTilesetLoader>>
-  mainThreadCreateLoader(
       const TilesetExternals& externals,
       const TilesetContentOptions& contentOptions,
       const std::string& url,

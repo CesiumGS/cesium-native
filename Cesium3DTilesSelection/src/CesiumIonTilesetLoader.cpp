@@ -477,36 +477,6 @@ CesiumIonTilesetLoader::createLoader(
     const CesiumGeospatial::Ellipsoid& ellipsoid) {
   // The endpoint cache is not thread-safe, so it must only be accessed from
   // the main thread. If already in the main thread, this runs immediately.
-  return externals.asyncSystem.runInMainThread([externals,
-                                                contentOptions,
-                                                url,
-                                                ionAccessToken,
-                                                needsAuthHeader,
-                                                headerChangeListener,
-                                                showCreditsOnScreen,
-                                                ellipsoid]() {
-    return CesiumIonTilesetLoader::mainThreadCreateLoader(
-        externals,
-        contentOptions,
-        url,
-        ionAccessToken,
-        needsAuthHeader,
-        headerChangeListener,
-        showCreditsOnScreen,
-        ellipsoid);
-  });
-}
-
-CesiumAsync::Future<TilesetContentLoaderResult<CesiumIonTilesetLoader>>
-CesiumIonTilesetLoader::mainThreadCreateLoader(
-    const TilesetExternals& externals,
-    const TilesetContentOptions& contentOptions,
-    const std::string& url,
-    const std::string& ionAccessToken,
-    bool needsAuthHeader,
-    const AuthorizationHeaderChangeListener& headerChangeListener,
-    bool showCreditsOnScreen,
-    const CesiumGeospatial::Ellipsoid& ellipsoid) {
   auto cacheIt = endpointCache.find(url);
   if (cacheIt != endpointCache.end()) {
     const auto& endpoint = cacheIt->second;
@@ -623,7 +593,7 @@ CesiumIonTilesetLoader::refreshTokenIfNeeded(
   if (result.errors.hasErrors()) {
     if (result.statusCode == 401) {
       endpointCache.erase(url);
-      return CesiumIonTilesetLoader::mainThreadCreateLoader(
+      return CesiumIonTilesetLoader::createLoader(
           externals,
           contentOptions,
           url,
