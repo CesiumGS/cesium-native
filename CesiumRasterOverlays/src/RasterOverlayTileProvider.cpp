@@ -17,6 +17,7 @@
 #include <CesiumUtility/ErrorList.h>
 #include <CesiumUtility/IntrusivePointer.h>
 #include <CesiumUtility/Tracing.h>
+#include <CesiumUtility/Uri.h>
 
 #include <fmt/format.h>
 #include <spdlog/fwd.h>
@@ -170,8 +171,9 @@ RasterOverlayTileProvider::loadTileImageFromUrl(
             const IAssetResponse* pResponse = pRequest->response();
             if (pResponse == nullptr) {
               ErrorList errors;
-              errors.emplaceError(
-                  fmt::format("Image request for {} failed.", pRequest->url()));
+              errors.emplaceError(fmt::format(
+                  "Image request for {} failed.",
+                  Uri::redactCredentials(pRequest->url())));
               return LoadedRasterOverlayImage{
                   nullptr,
                   options.rectangle,
@@ -187,7 +189,7 @@ RasterOverlayTileProvider::loadTileImageFromUrl(
               errors.emplaceError(fmt::format(
                   "Received response code {} for image {}.",
                   pResponse->statusCode(),
-                  pRequest->url()));
+                  Uri::redactCredentials(pRequest->url())));
               return LoadedRasterOverlayImage{
                   nullptr,
                   options.rectangle,
@@ -209,7 +211,7 @@ RasterOverlayTileProvider::loadTileImageFromUrl(
               ErrorList errors;
               errors.emplaceError(fmt::format(
                   "Image response for {} is empty.",
-                  pRequest->url()));
+                  Uri::redactCredentials(pRequest->url())));
               return LoadedRasterOverlayImage{
                   nullptr,
                   options.rectangle,
@@ -224,10 +226,12 @@ RasterOverlayTileProvider::loadTileImageFromUrl(
                 ImageDecoder::readImage(data, Ktx2TranscodeTargets);
 
             if (!loadedImage.errors.empty()) {
-              loadedImage.errors.push_back("Image url: " + pRequest->url());
+              loadedImage.errors.push_back(
+                  "Image url: " + Uri::redactCredentials(pRequest->url()));
             }
             if (!loadedImage.warnings.empty()) {
-              loadedImage.warnings.push_back("Image url: " + pRequest->url());
+              loadedImage.warnings.push_back(
+                  "Image url: " + Uri::redactCredentials(pRequest->url()));
             }
 
             return LoadedRasterOverlayImage{
