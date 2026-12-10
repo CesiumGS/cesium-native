@@ -401,8 +401,7 @@ CesiumIonTilesetLoader::loadTileContent(const TileLoadInput& loadInput) {
               "Authorization",
               update.authorizationHeader);
 
-          // update cache with new access token (this callback is invoked
-          // in the main thread by CesiumIonAssetAccessor)
+          // update cache with new access token
           auto cacheIt = endpointCache.find(this->_url);
           if (cacheIt != endpointCache.end()) {
             cacheIt->second.accessToken = update.token;
@@ -475,8 +474,6 @@ CesiumIonTilesetLoader::createLoader(
     const AuthorizationHeaderChangeListener& headerChangeListener,
     bool showCreditsOnScreen,
     const CesiumGeospatial::Ellipsoid& ellipsoid) {
-  // The endpoint cache is not thread-safe, so it must only be accessed from
-  // the main thread. If already in the main thread, this runs immediately.
   auto cacheIt = endpointCache.find(url);
   if (cacheIt != endpointCache.end()) {
     const auto& endpoint = cacheIt->second;

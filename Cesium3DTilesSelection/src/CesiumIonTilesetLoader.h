@@ -59,10 +59,6 @@ protected:
       bool showCreditsOnScreen,
       const CesiumGeospatial::Ellipsoid& ellipsoid CESIUM_DEFAULT_ELLIPSOID);
 
-  /**
-   * @brief Retries loader creation if it failed with a 401. Must be called
-   * from the main thread.
-   */
   static CesiumAsync::Future<TilesetContentLoaderResult<CesiumIonTilesetLoader>>
   refreshTokenIfNeeded(
       const TilesetExternals& externals,
