@@ -186,17 +186,24 @@ private:
    */
   LockHolder lock() const;
 
+protected:
   /**
    * @brief Marks the given asset as a candidate for deletion.
    * Should only be called by @ref SharedAsset. May be called from any thread.
    *
+   * See @ref CesiumUtility::IDepotOwningAsset::markDeletionCandidate for which
+   * side decrements the reference count. Protected so a test depot can wait
+   * outside the lock and then run this implementation.
+   *
    * @param asset The asset to mark for deletion.
    * @param threadOwnsDepotLock True if the calling thread already owns the
-   * depot lock; otherwise, false.
+   * depot lock and has already decremented the reference count; otherwise,
+   * false.
    */
   void markDeletionCandidate(const TAssetType& asset, bool threadOwnsDepotLock)
       override;
 
+private:
   void markDeletionCandidateUnderLock(const TAssetType& asset);
 
   /**
@@ -544,13 +551,29 @@ void SharedAssetDepot<TAssetType, TAssetKey, TContext>::markDeletionCandidate(
     this->markDeletionCandidateUnderLock(asset);
   } else {
     LockHolder lock = this->lock();
-    this->markDeletionCandidateUnderLock(asset);
+    // Caller has not decremented yet. The returned value is the new count,
+    // matching SharedAsset::releaseReference.
+    const int32_t references = --asset._referenceCount;
+    if (references == 0) {
+      this->markDeletionCandidateUnderLock(asset);
+    }
   }
 }
 
 template <typename TAssetType, typename TAssetKey, typename TContext>
 void SharedAssetDepot<TAssetType, TAssetKey, TContext>::
     markDeletionCandidateUnderLock(const TAssetType& asset) {
+  // Verify that the reference count is still zero before deleting.
+  // See: https://github.com/CesiumGS/cesium-native/issues/1073
+  // The check has to happen before the invalidated-asset delete as well.
+  // Otherwise a thread that already published a zero count can free the asset
+  // while the thread that dropped the last reference is still outside this
+  // lock, and that thread then deletes it again.
+  // See: https://github.com/CesiumGS/cesium-native/issues/1502
+  if (asset._referenceCount != 0) {
+    return;
+  }
+
   if (asset._isInvalidated) {
     // This asset is no longer tracked by the depot, so delete it.
     --this->_liveInvalidatedAssets;
@@ -563,12 +586,6 @@ void SharedAssetDepot<TAssetType, TAssetKey, TContext>::
       this->_pKeepAlive.reset();
     }
 
-    return;
-  }
-
-  // Verify that the reference count is still zero.
-  // See: https://github.com/CesiumGS/cesium-native/issues/1073
-  if (asset._referenceCount != 0) {
     return;
   }
 

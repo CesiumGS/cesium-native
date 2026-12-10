@@ -8,9 +8,14 @@
 
 #include <doctest/doctest.h>
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 
 using namespace CesiumAsync;
 using namespace CesiumNativeTests;
@@ -23,13 +28,69 @@ public:
   TestAsset() = default;
   TestAsset(const std::string& value) : someValue(value) {}
 
+  ~TestAsset() {
+    if (this->pDestroyed) {
+      this->pDestroyed->fetch_add(1, std::memory_order_relaxed);
+    }
+  }
+
   std::string someValue;
+  // Non-null only in the race test. Other cases leave it null.
+  std::atomic<int>* pDestroyed = nullptr;
 
   int64_t getSizeBytes() const { return int64_t(this->someValue.size()); }
 };
 
 struct JustAsyncSystemContext {
   AsyncSystem asyncSystem;
+};
+
+// Pauses the first release that does not already hold the depot lock, before
+// the base implementation takes that lock. The race in #1502 is the gap
+// between publishing a zero reference count and entering the lock.
+struct DeletionGate {
+  std::mutex mutex;
+  std::condition_variable cv;
+  bool arrived = false;
+  bool proceed = false;
+  bool abandon = false;
+};
+
+class RacingDepot
+    : public SharedAssetDepot<TestAsset, std::string, JustAsyncSystemContext> {
+public:
+  using SharedAssetDepot<TestAsset, std::string, JustAsyncSystemContext>::
+      SharedAssetDepot;
+
+  std::shared_ptr<DeletionGate> pGate;
+  bool arm = false;
+
+  void
+  markDeletionCandidate(const TestAsset& asset, bool threadOwnsDepotLock)
+      override {
+    if (!threadOwnsDepotLock && this->arm) {
+      this->arm = false;
+      {
+        std::lock_guard<std::mutex> lock(this->pGate->mutex);
+        this->pGate->arrived = true;
+      }
+      this->pGate->cv.notify_all();
+
+      std::unique_lock<std::mutex> lock(this->pGate->mutex);
+      this->pGate->cv.wait(lock, [&] {
+        return this->pGate->proceed || this->pGate->abandon;
+      });
+      const bool abandon = this->pGate->abandon;
+      lock.unlock();
+      if (abandon) {
+        // The asset was already freed by the other thread. Do not touch it.
+        return;
+      }
+    }
+
+    SharedAssetDepot<TestAsset, std::string, JustAsyncSystemContext>::
+        markDeletionCandidate(asset, threadOwnsDepotLock);
+  }
 };
 
 std::optional<Future<ResultPointer<TestAsset>>> maybeFuture{};
@@ -348,5 +409,83 @@ TEST_CASE("SharedAssetDepot") {
 
     pDepot->invalidate("one");
     pDepot->invalidate("one");
+  }
+
+  SUBCASE("does not free an asset while its releasing thread waits for the "
+          "depot lock") {
+    auto pGate = std::make_shared<DeletionGate>();
+    auto pRacing = new RacingDepot(
+        [](const JustAsyncSystemContext& factoryContext,
+           const std::string& assetKey) {
+          IntrusivePointer<TestAsset> p = new TestAsset();
+          p->someValue = assetKey;
+          return factoryContext.asyncSystem.createResolvedFuture(
+              ResultPointer<TestAsset>(p));
+        });
+    pRacing->pGate = pGate;
+    pRacing->inactiveAssetSizeLimitBytes = int64_t(0);
+
+    IntrusivePointer<
+        SharedAssetDepot<TestAsset, std::string, JustAsyncSystemContext>>
+        pDepot = pRacing;
+
+    std::atomic<int> destroyed{0};
+
+    ResultPointer<TestAsset> asset =
+        pDepot->getOrCreate(context, "one").waitInMainThread();
+    REQUIRE(asset.pValue != nullptr);
+    asset.pValue->pDestroyed = &destroyed;
+    pRacing->arm = true;
+
+    std::thread releaser([&asset]() { asset.pValue.reset(); });
+
+    struct JoinReleaser {
+      std::thread& thread;
+      DeletionGate& gate;
+      ~JoinReleaser() {
+        {
+          std::lock_guard<std::mutex> lock(this->gate.mutex);
+          if (!this->gate.proceed) {
+            this->gate.abandon = true;
+          }
+        }
+        this->gate.cv.notify_all();
+        if (this->thread.joinable()) {
+          this->thread.join();
+        }
+      }
+    } joinReleaser{releaser, *pGate};
+
+    {
+      std::unique_lock<std::mutex> lock(pGate->mutex);
+      const bool arrived = pGate->cv.wait_for(
+          lock,
+          std::chrono::seconds(5),
+          [&]() { return pGate->arrived; });
+      REQUIRE(arrived);
+    }
+
+    ResultPointer<TestAsset> again =
+        pDepot->getOrCreate(context, "one").waitInMainThread();
+    again.pValue.reset();
+
+    const int destroyedBeforeWake = destroyed.load();
+    {
+      std::lock_guard<std::mutex> lock(pGate->mutex);
+      if (destroyedBeforeWake != 0) {
+        pGate->abandon = true;
+      } else {
+        pGate->proceed = true;
+      }
+    }
+    pGate->cv.notify_all();
+    releaser.join();
+
+    // On the buggy decrement-outside-the-lock path the second thread has
+    // already deleted the asset (destroyedBeforeWake == 1). After the fix the
+    // count is still live until the waiting thread runs the base method.
+    REQUIRE(destroyedBeforeWake == 0);
+    REQUIRE(destroyed.load() == 1);
+    REQUIRE(pDepot->getAssetCount() == 0);
   }
 }
