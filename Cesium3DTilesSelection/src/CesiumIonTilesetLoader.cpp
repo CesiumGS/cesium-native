@@ -1,8 +1,9 @@
 #include "CesiumIonTilesetLoader.h"
 
 #include "LayerJsonTerrainLoader.h"
-#include "TilesetJsonLoader.h"
+#include "createTilesetLoaderFromResponse.h"
 
+#include <Cesium3DTiles/FileFormat.h>
 #include <Cesium3DTilesSelection/Tile.h>
 #include <Cesium3DTilesSelection/TileLoadResult.h>
 #include <Cesium3DTilesSelection/TilesetContentLoader.h>
@@ -34,6 +35,8 @@
 
 namespace Cesium3DTilesSelection {
 
+using namespace Cesium3DTiles;
+
 namespace {
 struct AssetEndpointAttribution {
   std::string html;
@@ -47,11 +50,108 @@ struct AssetEndpoint {
   std::vector<AssetEndpointAttribution> attributions;
 };
 
+struct IonLoaderParameters {
+  std::string url;
+  std::string accessToken;
+  CesiumIonTilesetLoader::AuthorizationHeaderChangeListener
+      headerChangeListener;
+  std::vector<LoaderCreditResult> credits;
+  std::vector<CesiumAsync::IAssetAccessor::THeader> requestHeaders;
+};
+
+// Must only be accessed from the main thread.
 std::unordered_map<std::string, AssetEndpoint> endpointCache;
 
-CesiumAsync::Future<TilesetContentLoaderResult<CesiumIonTilesetLoader>>
-mainThreadLoadTilesetJsonFromAssetEndpoint(
+IonLoaderParameters createIonLoaderParameters(
     const TilesetExternals& externals,
+    const AssetEndpoint& endpoint,
+    std::string&& ionUrl,
+    std::string&& ionAccessToken,
+    CesiumIonTilesetLoader::AuthorizationHeaderChangeListener&&
+        headerChangeListener,
+    bool showCreditsOnScreen) {
+  IonLoaderParameters parameters{
+      std::move(ionUrl),
+      std::move(ionAccessToken),
+      std::move(headerChangeListener),
+      {},
+      {}};
+
+  if (externals.pCreditSystem) {
+    parameters.credits.reserve(endpoint.attributions.size());
+    for (const AssetEndpointAttribution& endpointAttribution :
+         endpoint.attributions) {
+      bool showOnScreen =
+          showCreditsOnScreen || !endpointAttribution.collapsible;
+      parameters.credits.push_back(
+          LoaderCreditResult{endpointAttribution.html, showOnScreen});
+    }
+  }
+
+  if (!endpoint.accessToken.empty()) {
+    parameters.requestHeaders.emplace_back(
+        "Authorization",
+        "Bearer " + endpoint.accessToken);
+  }
+
+  return parameters;
+}
+
+TilesetContentLoaderResult<CesiumIonTilesetLoader> wrapInIonLoader(
+    TilesetContentLoaderResult<TilesetContentLoader>&& aggregatedResult,
+    IonLoaderParameters&& parameters,
+    const CesiumGeospatial::Ellipsoid& ellipsoid) {
+  if (aggregatedResult.credits.empty()) {
+    aggregatedResult.credits = std::move(parameters.credits);
+  } else {
+    aggregatedResult.credits.insert(
+        aggregatedResult.credits.end(),
+        parameters.credits.begin(),
+        parameters.credits.end());
+  }
+
+  TilesetContentLoaderResult<CesiumIonTilesetLoader> result;
+  if (!aggregatedResult.errors) {
+    result.pLoader = std::make_unique<CesiumIonTilesetLoader>(
+        std::move(parameters.url),
+        std::move(parameters.accessToken),
+        std::move(aggregatedResult.pLoader),
+        std::move(parameters.headerChangeListener),
+        ellipsoid);
+    result.pRootTile = std::move(aggregatedResult.pRootTile);
+    result.credits = std::move(aggregatedResult.credits);
+    result.requestHeaders = std::move(parameters.requestHeaders);
+  }
+  result.errors = std::move(aggregatedResult.errors);
+  result.statusCode = aggregatedResult.statusCode;
+  return result;
+}
+
+std::string getUnsupported3dTilesFormatMessage(
+    const std::string& url,
+    FileFormat::Type type) {
+  std::string typeString = "an unrecognized format";
+  switch (type) {
+  case FileFormat::Type::LayerJson:
+    typeString = "layer.json";
+    break;
+  case FileFormat::Type::GeoJson:
+    typeString = "GeoJSON";
+    break;
+  default:
+    break;
+  }
+  return fmt::format(
+      "Cesium ion asset at {} is {}, even though the reported asset type "
+      "is 3DTILES.",
+      url,
+      typeString);
+}
+
+CesiumAsync::Future<TilesetContentLoaderResult<CesiumIonTilesetLoader>>
+mainThreadLoad3dTilesFromAssetEndpoint(
+    const TilesetExternals& externals,
+    const TilesetContentOptions& contentOptions,
     const AssetEndpoint& endpoint,
     std::string ionUrl,
     std::string ionAccessToken,
@@ -59,62 +159,46 @@ mainThreadLoadTilesetJsonFromAssetEndpoint(
         headerChangeListener,
     bool showCreditsOnScreen,
     const CesiumGeospatial::Ellipsoid& ellipsoid) {
-  std::vector<LoaderCreditResult> credits;
-  if (externals.pCreditSystem) {
-    credits.reserve(endpoint.attributions.size());
-    for (auto& endpointAttribution : endpoint.attributions) {
-      bool showOnScreen =
-          showCreditsOnScreen || !endpointAttribution.collapsible;
-      credits.push_back(
-          LoaderCreditResult{endpointAttribution.html, showOnScreen});
-    }
-  }
+  IonLoaderParameters parameters = createIonLoaderParameters(
+      externals,
+      endpoint,
+      std::move(ionUrl),
+      std::move(ionAccessToken),
+      std::move(headerChangeListener),
+      showCreditsOnScreen);
 
-  std::vector<CesiumAsync::IAssetAccessor::THeader> requestHeaders;
-  if (!endpoint.accessToken.empty()) {
-    requestHeaders.emplace_back(
-        "Authorization",
-        "Bearer " + endpoint.accessToken);
-  }
+  CesiumAsync::Future<std::shared_ptr<CesiumAsync::IAssetRequest>> request =
+      externals.pAssetAccessor->get(
+          externals.asyncSystem,
+          endpoint.url,
+          parameters.requestHeaders);
 
-  return TilesetJsonLoader::createLoader(
-             externals,
-             endpoint.url,
-             requestHeaders,
-             ellipsoid)
-      .thenImmediately(
-          [credits = std::move(credits),
-           requestHeaders,
-           ionAccessToken = std::move(ionAccessToken),
-           ionUrl = std::move(ionUrl),
-           headerChangeListener = std::move(headerChangeListener),
-           ellipsoid](TilesetContentLoaderResult<TilesetJsonLoader>&&
-                          tilesetJsonResult) mutable {
-            if (tilesetJsonResult.credits.empty()) {
-              tilesetJsonResult.credits = std::move(credits);
-            } else {
-              tilesetJsonResult.credits.insert(
-                  tilesetJsonResult.credits.end(),
-                  credits.begin(),
-                  credits.end());
-            }
-
-            TilesetContentLoaderResult<CesiumIonTilesetLoader> result;
-            if (!tilesetJsonResult.errors) {
-              result.pLoader = std::make_unique<CesiumIonTilesetLoader>(
-                  std::move(ionUrl),
-                  std::move(ionAccessToken),
-                  std::move(tilesetJsonResult.pLoader),
-                  std::move(headerChangeListener),
-                  ellipsoid);
-              result.pRootTile = std::move(tilesetJsonResult.pRootTile);
-              result.credits = std::move(tilesetJsonResult.credits);
-              result.requestHeaders = std::move(requestHeaders);
-            }
-            result.errors = std::move(tilesetJsonResult.errors);
-            result.statusCode = tilesetJsonResult.statusCode;
-            return result;
-          });
+  return std::move(request)
+      .thenInWorkerThread(
+          [asyncSystem = externals.asyncSystem,
+           pAssetAccessor = externals.pAssetAccessor,
+           pLogger = externals.pLogger,
+           contentOptions,
+           ellipsoid](const std::shared_ptr<CesiumAsync::IAssetRequest>&
+                          pCompletedRequest) {
+            return createTilesetLoaderFromResponse(
+                asyncSystem,
+                pAssetAccessor,
+                pLogger,
+                contentOptions,
+                pCompletedRequest,
+                ellipsoid,
+                false,
+                getUnsupported3dTilesFormatMessage);
+          })
+      .thenImmediately([parameters = std::move(parameters), ellipsoid](
+                           TilesetContentLoaderResult<TilesetContentLoader>&&
+                               aggregatedResult) mutable {
+        return wrapInIonLoader(
+            std::move(aggregatedResult),
+            std::move(parameters),
+            ellipsoid);
+      });
 }
 
 CesiumAsync::Future<TilesetContentLoaderResult<CesiumIonTilesetLoader>>
@@ -128,65 +212,34 @@ mainThreadLoadLayerJsonFromAssetEndpoint(
         headerChangeListener,
     bool showCreditsOnScreen,
     const CesiumGeospatial::Ellipsoid& ellipsoid) {
-  std::vector<LoaderCreditResult> credits;
-  if (externals.pCreditSystem) {
-    credits.reserve(endpoint.attributions.size());
-    for (auto& endpointAttribution : endpoint.attributions) {
-      bool showOnScreen =
-          showCreditsOnScreen || !endpointAttribution.collapsible;
-      credits.push_back(
-          LoaderCreditResult{endpointAttribution.html, showOnScreen});
-    }
-  }
-
-  std::vector<CesiumAsync::IAssetAccessor::THeader> requestHeaders;
-  if (!endpoint.accessToken.empty()) {
-    requestHeaders.emplace_back(
-        "Authorization",
-        "Bearer " + endpoint.accessToken);
-  }
+  IonLoaderParameters parameters = createIonLoaderParameters(
+      externals,
+      endpoint,
+      std::move(ionUrl),
+      std::move(ionAccessToken),
+      std::move(headerChangeListener),
+      showCreditsOnScreen);
 
   std::string url =
       CesiumUtility::Uri::resolve(endpoint.url, "layer.json", true);
 
-  return LayerJsonTerrainLoader::createLoader(
-             externals,
-             contentOptions,
-             url,
-             requestHeaders,
-             ellipsoid)
-      .thenImmediately([ellipsoid,
-                        credits = std::move(credits),
-                        requestHeaders,
-                        ionUrl,
-                        ionAccessToken = std::move(ionAccessToken),
-                        headerChangeListener = std::move(headerChangeListener)](
-                           TilesetContentLoaderResult<LayerJsonTerrainLoader>&&
-                               tilesetJsonResult) mutable {
-        if (tilesetJsonResult.credits.empty()) {
-          tilesetJsonResult.credits = std::move(credits);
-        } else {
-          tilesetJsonResult.credits.insert(
-              tilesetJsonResult.credits.end(),
-              credits.begin(),
-              credits.end());
-        }
+  CesiumAsync::Future<TilesetContentLoaderResult<LayerJsonTerrainLoader>>
+      loaderFuture = LayerJsonTerrainLoader::createLoader(
+          externals,
+          contentOptions,
+          url,
+          parameters.requestHeaders,
+          ellipsoid);
 
-        TilesetContentLoaderResult<CesiumIonTilesetLoader> result;
-        if (!tilesetJsonResult.errors) {
-          result.pLoader = std::make_unique<CesiumIonTilesetLoader>(
-              std::move(ionUrl),
-              std::move(ionAccessToken),
-              std::move(tilesetJsonResult.pLoader),
-              std::move(headerChangeListener),
-              ellipsoid);
-          result.pRootTile = std::move(tilesetJsonResult.pRootTile);
-          result.credits = std::move(tilesetJsonResult.credits);
-          result.requestHeaders = std::move(requestHeaders);
-        }
-        result.errors = std::move(tilesetJsonResult.errors);
-        result.statusCode = tilesetJsonResult.statusCode;
-        return result;
+  return std::move(loaderFuture)
+      .thenImmediately([parameters = std::move(parameters), ellipsoid](
+                           TilesetContentLoaderResult<LayerJsonTerrainLoader>&&
+                               layerJsonResult) mutable {
+        return wrapInIonLoader(
+            TilesetContentLoaderResult<TilesetContentLoader>(
+                std::move(layerJsonResult)),
+            std::move(parameters),
+            ellipsoid);
       });
 }
 
@@ -306,8 +359,9 @@ mainThreadHandleEndpointResponse(
     endpoint.url = url;
     endpoint.accessToken = accessToken;
     endpointCache[requestUrl] = endpoint;
-    return mainThreadLoadTilesetJsonFromAssetEndpoint(
+    return mainThreadLoad3dTilesFromAssetEndpoint(
         externals,
+        contentOptions,
         endpoint,
         std::move(ionUrl),
         std::move(ionAccessToken),
@@ -456,8 +510,9 @@ CesiumIonTilesetLoader::createLoader(
                     ellipsoid);
               });
     } else if (endpoint.type == "3DTILES") {
-      return mainThreadLoadTilesetJsonFromAssetEndpoint(
+      return mainThreadLoad3dTilesFromAssetEndpoint(
                  externals,
+                 contentOptions,
                  endpoint,
                  url,
                  ionAccessToken,
