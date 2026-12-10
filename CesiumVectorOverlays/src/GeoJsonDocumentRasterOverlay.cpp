@@ -1,6 +1,7 @@
 #include <CesiumAsync/AsyncSystem.h>
 #include <CesiumAsync/Future.h>
 #include <CesiumAsync/IAssetAccessor.h>
+#include <CesiumAsync/SharedFuture.h>
 #include <CesiumGeometry/QuadtreeTileID.h>
 #include <CesiumGeometry/QuadtreeTilingScheme.h>
 #include <CesiumGeometry/Rectangle.h>
@@ -708,7 +709,6 @@ void rasterizeVectorData(
     rasterizer.finalize();
   }
 }
-} // namespace
 
 class CESIUMVECTOROVERLAYS_API GeoJsonDocumentRasterOverlayTileProvider final
     : public RasterOverlayTileProvider {
@@ -724,7 +724,7 @@ public:
       const IntrusivePointer<const RasterOverlay>& pCreator,
       const CreateRasterOverlayTileProviderParameters& parameters,
       const GeoJsonDocumentRasterOverlayOptions& geoJsonOptions,
-      std::shared_ptr<CesiumVectorData::GeoJsonDocument>&& pDocument)
+      std::shared_ptr<CesiumVectorData::GeoJsonDocument> pDocument)
       : RasterOverlayTileProvider(
             pCreator,
             parameters,
@@ -834,6 +834,7 @@ public:
         });
   }
 };
+} // namespace
 
 GeoJsonDocumentRasterOverlay::GeoJsonDocumentRasterOverlay(
     const CesiumAsync::AsyncSystem& asyncSystem,
@@ -842,8 +843,10 @@ GeoJsonDocumentRasterOverlay::GeoJsonDocumentRasterOverlay(
     const GeoJsonDocumentRasterOverlayOptions& vectorOverlayOptions,
     const RasterOverlayOptions& overlayOptions)
     : RasterOverlay(name, overlayOptions),
-      _documentFuture(asyncSystem.createResolvedFuture(
-          std::shared_ptr<GeoJsonDocument>(document))),
+      _documentFuture(
+          asyncSystem
+              .createResolvedFuture(std::shared_ptr<GeoJsonDocument>(document))
+              .share()),
       _options(vectorOverlayOptions) {}
 
 GeoJsonDocumentRasterOverlay::GeoJsonDocumentRasterOverlay(
@@ -853,7 +856,7 @@ GeoJsonDocumentRasterOverlay::GeoJsonDocumentRasterOverlay(
     const GeoJsonDocumentRasterOverlayOptions& vectorOverlayOptions,
     const RasterOverlayOptions& overlayOptions)
     : RasterOverlay(name, overlayOptions),
-      _documentFuture(std::move(documentFuture)),
+      _documentFuture(std::move(documentFuture).share()),
       _options(vectorOverlayOptions) {}
 
 GeoJsonDocumentRasterOverlay::~GeoJsonDocumentRasterOverlay() = default;
@@ -864,25 +867,29 @@ GeoJsonDocumentRasterOverlay::createTileProvider(
 
   IntrusivePointer<const GeoJsonDocumentRasterOverlay> thiz = this;
 
-  return std::move(
-             const_cast<GeoJsonDocumentRasterOverlay*>(this)->_documentFuture)
-      .thenInMainThread(
-          [thiz, parameters](std::shared_ptr<GeoJsonDocument>&& pDocument)
-              -> CreateTileProviderResult {
-            if (!pDocument) {
-              return nonstd::make_unexpected(RasterOverlayLoadFailureDetails{
-                  .type = RasterOverlayLoadType::Unknown,
-                  .pRequest = nullptr,
-                  .message = "GeoJSON document failed to load."});
-            }
+  // SharedFuture::thenInMainThread is non-const, so continue from a copy. The
+  // copy shares state with the member, so the document is never moved out and
+  // this overlay can be activated more than once.
+  CesiumAsync::SharedFuture<std::shared_ptr<GeoJsonDocument>> documentFuture =
+      this->_documentFuture;
 
-            return IntrusivePointer<RasterOverlayTileProvider>(
-                new GeoJsonDocumentRasterOverlayTileProvider(
-                    thiz,
-                    parameters,
-                    thiz->_options,
-                    std::move(pDocument)));
-          });
+  return documentFuture.thenInMainThread(
+      [thiz, parameters](const std::shared_ptr<GeoJsonDocument>& pDocument)
+          -> CreateTileProviderResult {
+        if (!pDocument) {
+          return nonstd::make_unexpected(RasterOverlayLoadFailureDetails{
+              .type = RasterOverlayLoadType::Unknown,
+              .pRequest = nullptr,
+              .message = "GeoJSON document failed to load."});
+        }
+
+        return IntrusivePointer<RasterOverlayTileProvider>(
+            new GeoJsonDocumentRasterOverlayTileProvider(
+                thiz,
+                parameters,
+                thiz->_options,
+                pDocument));
+      });
 }
 
 } // namespace CesiumVectorOverlays
