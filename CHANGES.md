@@ -2,6 +2,11 @@
 
 ### ? - ?
 
+##### Fixes :wrench:
+
+- Fixed a crash that occurred when the same `GeoJsonDocumentRasterOverlay` was attached to a tileset multiple times.
+- `QuantizedMeshLoader` now rejects quantized-mesh tiles with out-of-range triangle or edge indices instead of reading and writing out of bounds. It also handles empty edges and guards against overflow in vertex and index counts.
+
 ##### Deprecated :hourglass_flowing_sand:
 
 - `CesiumGltfConverters::registerAllConverterTypes` is now deprecated and no longer needs to be called. The built-in converters are registered automatically on first use of `GltfConverters`.
