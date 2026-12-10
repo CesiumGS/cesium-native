@@ -2,9 +2,14 @@
 
 ### ? - ?
 
+##### Additions :tada:
+
+- Added support for 3D Tiles 2.0 tilesets from Cesium ion.
+
 ##### Fixes :wrench:
 
 - `QuantizedMeshLoader` now rejects quantized-mesh tiles with out-of-range triangle or edge indices instead of reading and writing out of bounds. It also handles empty edges and guards against overflow in vertex and index counts.
+- Fixed a bug where `TilesetContentOptions` were not passed to tilesets loaded through Cesium ion.
 
 ##### Deprecated :hourglass_flowing_sand:
 

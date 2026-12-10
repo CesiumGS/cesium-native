@@ -59,6 +59,7 @@ struct IonLoaderParameters {
   std::vector<CesiumAsync::IAssetAccessor::THeader> requestHeaders;
 };
 
+// Not synchronized; only access from the main thread.
 std::unordered_map<std::string, AssetEndpoint> endpointCache;
 
 IonLoaderParameters createIonLoaderParameters(
@@ -400,7 +401,8 @@ CesiumIonTilesetLoader::loadTileContent(const TileLoadInput& loadInput) {
               "Authorization",
               update.authorizationHeader);
 
-          // update cache with new access token
+          // update cache with new access token (this callback is invoked
+          // in the main thread by CesiumIonAssetAccessor)
           auto cacheIt = endpointCache.find(this->_url);
           if (cacheIt != endpointCache.end()) {
             cacheIt->second.accessToken = update.token;
@@ -465,6 +467,38 @@ CesiumIonTilesetLoader::createLoader(
 
 CesiumAsync::Future<TilesetContentLoaderResult<CesiumIonTilesetLoader>>
 CesiumIonTilesetLoader::createLoader(
+    const TilesetExternals& externals,
+    const TilesetContentOptions& contentOptions,
+    const std::string& url,
+    const std::string& ionAccessToken,
+    bool needsAuthHeader,
+    const AuthorizationHeaderChangeListener& headerChangeListener,
+    bool showCreditsOnScreen,
+    const CesiumGeospatial::Ellipsoid& ellipsoid) {
+  // The endpoint cache is not thread-safe, so it must only be accessed from
+  // the main thread. If already in the main thread, this runs immediately.
+  return externals.asyncSystem.runInMainThread([externals,
+                                                contentOptions,
+                                                url,
+                                                ionAccessToken,
+                                                needsAuthHeader,
+                                                headerChangeListener,
+                                                showCreditsOnScreen,
+                                                ellipsoid]() {
+    return CesiumIonTilesetLoader::mainThreadCreateLoader(
+        externals,
+        contentOptions,
+        url,
+        ionAccessToken,
+        needsAuthHeader,
+        headerChangeListener,
+        showCreditsOnScreen,
+        ellipsoid);
+  });
+}
+
+CesiumAsync::Future<TilesetContentLoaderResult<CesiumIonTilesetLoader>>
+CesiumIonTilesetLoader::mainThreadCreateLoader(
     const TilesetExternals& externals,
     const TilesetContentOptions& contentOptions,
     const std::string& url,
@@ -589,7 +623,7 @@ CesiumIonTilesetLoader::refreshTokenIfNeeded(
   if (result.errors.hasErrors()) {
     if (result.statusCode == 401) {
       endpointCache.erase(url);
-      return CesiumIonTilesetLoader::createLoader(
+      return CesiumIonTilesetLoader::mainThreadCreateLoader(
           externals,
           contentOptions,
           url,
