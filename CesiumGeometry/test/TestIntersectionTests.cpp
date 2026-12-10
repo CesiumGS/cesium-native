@@ -301,9 +301,10 @@ TEST_CASE("IntersectionTests::rayOBB") {
           Ray(glm::dvec3(10.0, 10.0, 20.0), glm::dvec3(0.0, 0.0, -1.0)),
           OrientedBoundingBox(
               glm::dvec3(10.0, 10.0, 10.0),
-              2.0 * glm::dmat3(glm::rotate(
-                        glm::radians(-45.0),
-                        glm::dvec3(1.0, 0.0, 0.0)))),
+              2.0 * glm::dmat3(
+                        glm::rotate(
+                            glm::radians(-45.0),
+                            glm::dvec3(1.0, 0.0, 0.0)))),
           glm::dvec3(10.0, 10.0, 10.0 + glm::sqrt(8.0))},
       // 4x4x4 obb at (10,20,30) that is rotated -45 degrees on the x-axis and
       // hit from an angle
@@ -312,9 +313,10 @@ TEST_CASE("IntersectionTests::rayOBB") {
               glm::normalize(glm::dvec3(0.0, -1.0, -2.0))),
           OrientedBoundingBox(
               glm::dvec3(10.0, 20.0, 30.0),
-              2.0 * glm::dmat3(glm::rotate(
-                        glm::radians(-45.0),
-                        glm::dvec3(1.0, 0.0, 0.0)))),
+              2.0 * glm::dmat3(
+                        glm::rotate(
+                            glm::radians(-45.0),
+                            glm::dvec3(1.0, 0.0, 0.0)))),
           glm::dvec3(10.0, 20.0, 30.0 + glm::sqrt(8.0))},
       // 4x4x2 obb at (10,10,10) that is not rotated.
       TestCase{
@@ -336,9 +338,10 @@ TEST_CASE("IntersectionTests::rayOBB") {
           OrientedBoundingBox(
               glm::dvec3(10.0, 20.0, 30.0),
               glm::dmat3(glm::scale(glm::dvec3(1.0, 2.0, 1.0))) *
-                  glm::dmat3(glm::rotate(
-                      glm::radians(45.0),
-                      glm::dvec3(0.0, 1.0, 0.0)))),
+                  glm::dmat3(
+                      glm::rotate(
+                          glm::radians(45.0),
+                          glm::dvec3(0.0, 1.0, 0.0)))),
           glm::dvec3(10.0, 20.0, 30.0 + glm::sqrt(2.0))},
       // 2x4x2 obb at (10,20,30) that is rotated 45 degrees on the X-axis.
       TestCase{
@@ -355,9 +358,10 @@ TEST_CASE("IntersectionTests::rayOBB") {
           OrientedBoundingBox(
               glm::dvec3(10.0, 20.0, 30.0),
               glm::dmat3(glm::scale(glm::dvec3(1.0, 2.0, 1.0))) *
-                  glm::dmat3(glm::rotate(
-                      glm::radians(225.0),
-                      glm::dvec3(0.0, 1.0, 0.0)))),
+                  glm::dmat3(
+                      glm::rotate(
+                          glm::radians(225.0),
+                          glm::dvec3(0.0, 1.0, 0.0)))),
           glm::dvec3(10.0, 20.0, 30.0 + glm::sqrt(2.0))},
       // 2x2x4 obb at (10,20,30) that is rotated 90 degrees on the X-axis and
       // hit from an angle.
@@ -376,20 +380,181 @@ TEST_CASE("IntersectionTests::rayOBB") {
           Ray(glm::dvec3(10.0, 20.0, 40.0), glm::dvec3(0.0, 0.0, -1.0)),
           OrientedBoundingBox(
               glm::dvec3(10.0, 20.0, 30.0),
-              (glm::dmat3(glm::rotate(
-                  glm::atan(1.0 / 2.0, glm::sqrt(2) / 2.0),
-                  glm::dvec3(1.0, 0.0, 0.0)))) *
-                  glm::dmat3(glm::rotate(
-                      glm::radians(45.0),
-                      glm::dvec3(0.0, 1.0, 0.0)))),
+              (glm::dmat3(
+                  glm::rotate(
+                      glm::atan(1.0 / 2.0, glm::sqrt(2) / 2.0),
+                      glm::dvec3(1.0, 0.0, 0.0)))) *
+                  glm::dmat3(
+                      glm::rotate(
+                          glm::radians(45.0),
+                          glm::dvec3(0.0, 1.0, 0.0)))),
           glm::dvec3(10.0, 20.0, 30.0 + glm::sqrt(3.0))}};
 
   for (auto& testCase : testCases) {
     std::optional<glm::dvec3> intersectionPoint =
         IntersectionTests::rayOBB(testCase.ray, testCase.obb);
-    CHECK(glm::all(glm::lessThan(
-        glm::abs(*intersectionPoint - *testCase.expectedIntersectionPoint),
-        glm::dvec3(CesiumUtility::Math::Epsilon6))));
+    CHECK(
+        glm::all(
+            glm::lessThan(
+                glm::abs(
+                    *intersectionPoint - *testCase.expectedIntersectionPoint),
+                glm::dvec3(CesiumUtility::Math::Epsilon6))));
+  }
+}
+
+TEST_CASE("IntersectionTests::rayOBB with a degenerate (zero-length) axis") {
+  const Ray ray(glm::dvec3(0.0, 0.0, 10.0), glm::dvec3(0.0, 0.0, -1.0));
+
+  SUBCASE("flat along Z") {
+    // Flat 2x2x0 box in the Z=0 plane: the ray hits it at Z=0, i.e. t=10.
+    const OrientedBoundingBox obb(
+        glm::dvec3(0.0),
+        glm::dmat3(glm::scale(glm::dvec3(1.0, 1.0, 0.0))));
+    std::optional<double> t;
+    CHECK_NOTHROW(t = IntersectionTests::rayOBBParametric(ray, obb));
+    REQUIRE(t);
+    CHECK(
+        CesiumUtility::Math::equalsEpsilon(
+            *t,
+            10.0,
+            CesiumUtility::Math::Epsilon6));
+
+    std::optional<glm::dvec3> point;
+    CHECK_NOTHROW(point = IntersectionTests::rayOBB(ray, obb));
+    REQUIRE(point);
+    CHECK(
+        glm::all(
+            glm::lessThan(
+                glm::abs(*point - glm::dvec3(0.0)),
+                glm::dvec3(CesiumUtility::Math::Epsilon6))));
+  }
+
+  SUBCASE("flat along Z, rotated 45 degrees around X") {
+    // The rotation about X does not move the origin, which lies on the
+    // rotated flat plane, so the ray still hits it at t=10.
+    const OrientedBoundingBox obb(
+        glm::dvec3(0.0),
+        glm::dmat3(glm::rotate(glm::radians(45.0), glm::dvec3(1.0, 0.0, 0.0))) *
+            glm::dmat3(glm::scale(glm::dvec3(1.0, 1.0, 0.0))));
+    std::optional<double> t;
+    CHECK_NOTHROW(t = IntersectionTests::rayOBBParametric(ray, obb));
+    REQUIRE(t);
+    CHECK(
+        CesiumUtility::Math::equalsEpsilon(
+            *t,
+            10.0,
+            CesiumUtility::Math::Epsilon6));
+  }
+
+  SUBCASE("flat along X") {
+    // Flat box in the X=0 plane spanning Y,Z in [-1,1]. The ray lies in that
+    // plane and enters the box at Z=1, i.e. t=9.
+    // NOTE: rayAABBParametric skips axes where the ray direction is ~0
+    // without checking that the origin lies within that axis' slab. Here the
+    // ray is parallel to the X axis, so the X slab (zero thickness) is skipped
+    // and t=9 comes from the Z slab alone. If rayAABBParametric is fixed to
+    // test the origin against the slab, this expectation may need to be
+    // revisited (an origin exactly on a zero-thickness slab should still be
+    // treated as inside, keeping t=9).
+    const OrientedBoundingBox obb(
+        glm::dvec3(0.0),
+        glm::dmat3(glm::scale(glm::dvec3(0.0, 1.0, 1.0))));
+    std::optional<double> t;
+    CHECK_NOTHROW(t = IntersectionTests::rayOBBParametric(ray, obb));
+    REQUIRE(t);
+    CHECK(
+        CesiumUtility::Math::equalsEpsilon(
+            *t,
+            9.0,
+            CesiumUtility::Math::Epsilon6));
+  }
+
+  SUBCASE("all axes zero") {
+    // The orientation cannot be recovered, so no intersection is reported.
+    const OrientedBoundingBox obb(glm::dvec3(0.0), glm::dmat3(0.0));
+    std::optional<double> t;
+    CHECK_NOTHROW(t = IntersectionTests::rayOBBParametric(ray, obb));
+    CHECK(!t);
+  }
+}
+
+TEST_CASE("IntersectionTests::rayOBBParametric with a non-degenerate OBB") {
+  SUBCASE("axis-aligned unit box, hit from above") {
+    // Box [0,2]x[1,3]x[2,4]; the ray reaches the top face (Z=4) at t=6.
+    const OrientedBoundingBox obb(glm::dvec3(1.0, 2.0, 3.0), glm::dmat3(1.0));
+    const Ray ray(glm::dvec3(1.0, 2.0, 10.0), glm::dvec3(0.0, 0.0, -1.0));
+    const std::optional<double> t =
+        IntersectionTests::rayOBBParametric(ray, obb);
+    REQUIRE(t);
+    CHECK(
+        CesiumUtility::Math::equalsEpsilon(
+            *t,
+            6.0,
+            CesiumUtility::Math::Epsilon6));
+  }
+
+  SUBCASE("ray starting inside the box returns the exit distance") {
+    const OrientedBoundingBox obb(glm::dvec3(0.0), glm::dmat3(1.0));
+    const Ray ray(glm::dvec3(0.0), glm::dvec3(0.0, 0.0, 1.0));
+    const std::optional<double> t =
+        IntersectionTests::rayOBBParametric(ray, obb);
+    REQUIRE(t);
+    CHECK(
+        CesiumUtility::Math::equalsEpsilon(
+            *t,
+            1.0,
+            CesiumUtility::Math::Epsilon6));
+  }
+
+  SUBCASE("box behind the ray origin is not hit") {
+    const OrientedBoundingBox obb(glm::dvec3(0.0), glm::dmat3(1.0));
+    const Ray ray(glm::dvec3(0.0, 0.0, 10.0), glm::dvec3(0.0, 0.0, 1.0));
+    CHECK(!IntersectionTests::rayOBBParametric(ray, obb));
+    CHECK(!IntersectionTests::rayOBB(ray, obb));
+  }
+
+  SUBCASE("angled ray passing beside the box misses") {
+    // The ray crosses X in [-1,1] long before it descends to Z in [-1,1].
+    const OrientedBoundingBox obb(glm::dvec3(0.0), glm::dmat3(1.0));
+    const Ray ray(
+        glm::dvec3(0.0, 0.0, 10.0),
+        glm::normalize(glm::dvec3(1.0, 0.0, -1.0)));
+    CHECK(!IntersectionTests::rayOBBParametric(ray, obb));
+    CHECK(!IntersectionTests::rayOBB(ray, obb));
+  }
+
+  SUBCASE("non-uniform scale rotated 90 degrees around Z") {
+    // Half-lengths (1,2,3) rotated 90 degrees around Z give a world X
+    // half-extent of 2, so a ray from X=10 going toward -X hits at t=8.
+    const OrientedBoundingBox obb(
+        glm::dvec3(0.0),
+        glm::dmat3(glm::rotate(glm::radians(90.0), glm::dvec3(0.0, 0.0, 1.0))) *
+            glm::dmat3(glm::scale(glm::dvec3(1.0, 2.0, 3.0))));
+    const Ray ray(glm::dvec3(10.0, 0.0, 0.0), glm::dvec3(-1.0, 0.0, 0.0));
+    const std::optional<double> t =
+        IntersectionTests::rayOBBParametric(ray, obb);
+    REQUIRE(t);
+    CHECK(
+        CesiumUtility::Math::equalsEpsilon(
+            *t,
+            8.0,
+            CesiumUtility::Math::Epsilon6));
+  }
+
+  SUBCASE("unit box rotated 45 degrees around Z hit on its corner") {
+    // The corner of the rotated box lies at X=sqrt(2), so t=10-sqrt(2).
+    const OrientedBoundingBox obb(
+        glm::dvec3(0.0),
+        glm::dmat3(glm::rotate(glm::radians(45.0), glm::dvec3(0.0, 0.0, 1.0))));
+    const Ray ray(glm::dvec3(10.0, 0.0, 0.0), glm::dvec3(-1.0, 0.0, 0.0));
+    const std::optional<double> t =
+        IntersectionTests::rayOBBParametric(ray, obb);
+    REQUIRE(t);
+    CHECK(
+        CesiumUtility::Math::equalsEpsilon(
+            *t,
+            10.0 - glm::sqrt(2.0),
+            CesiumUtility::Math::Epsilon6));
   }
 }
 
