@@ -251,6 +251,8 @@ public:
       const AssetFetcher& assetFetcher);
 
 private:
+  static void registerDefaultConvertersOnce();
+
   static std::string toLowerCase(const std::string_view& str);
 
   static std::string getFileExtension(const std::string_view& filePath);

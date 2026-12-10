@@ -47,13 +47,18 @@ npm run publish-docs [-- --dry-run]
 
 | Date      | User             |
 | --------- | ---------------- |
-| 6/1/2026  | `@timoore`       |
-| 7/1/2026  | `@azrogers`      |
-| 8/3/2026  | `@j9liu`         |
-| 9/1/2026  | `@timoore`       |
-| 10/1/2026 | `@azrogers`      |
-| 11/2/2026 | `@j9liu`         |
-| 12/1/2026 | `@timoore`       |
+| 1/4/2027  | `@j9liu`         |
+| 2/1/2027  | `@azrogers`      |
+| 3/1/2027  | `@timoore`       |
+| 4/1/2027  | `@j9liu`         |
+| 5/3/2027  | `@azrogers`      |
+| 6/1/2027  | `@timoore`       |
+| 7/1/2027  | `@j9liu`         |
+| 8/2/2027  | `@azrogers`      |
+| 9/1/2027  | `@timoore`       |
+| 10/1/2027 | `@j9liu`         |
+| 11/1/2027 | `@azrogers`      |
+| 12/1/2027 | `@timoore`       |
 
 ## Cesium Native Runtimes Release Timeline
 

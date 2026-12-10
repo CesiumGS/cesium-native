@@ -1,8 +1,13 @@
 #include <CesiumAsync/Future.h>
 #include <CesiumAsync/IAssetRequest.h>
 #include <CesiumAsync/IAssetResponse.h>
+#include <CesiumGltfConverters/B3dmToGltfConverter.h>
+#include <CesiumGltfConverters/BinaryToGltfConverter.h>
+#include <CesiumGltfConverters/CmptToGltfConverter.h>
 #include <CesiumGltfConverters/GltfConverterResult.h>
 #include <CesiumGltfConverters/GltfConverters.h>
+#include <CesiumGltfConverters/I3dmToGltfConverter.h>
+#include <CesiumGltfConverters/PntsToGltfConverter.h>
 #include <CesiumGltfReader/GltfReader.h>
 #include <CesiumUtility/ErrorList.h>
 #include <CesiumUtility/Uri.h>
@@ -15,6 +20,7 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
@@ -34,13 +40,18 @@ std::unordered_map<std::string, GltfConverters::ConverterFunction>
 void GltfConverters::registerMagic(
     const std::string& magic,
     ConverterFunction converter) {
+  // Default converters are registered first in case a custom converter intends
+  // to override it.
+  registerDefaultConvertersOnce();
   _loadersByMagic[magic] = converter;
 }
 
 void GltfConverters::registerFileExtension(
     const std::string& fileExtension,
     ConverterFunction converter) {
-
+  // Default converters are registered first in case a custom converter intends
+  // to override it.
+  registerDefaultConvertersOnce();
   std::string lowerCaseFileExtension = toLowerCase(fileExtension);
   _loadersByFileExtension[lowerCaseFileExtension] = converter;
 }
@@ -104,7 +115,37 @@ CesiumAsync::Future<GltfConverterResult> GltfConverters::convert(
       GltfConverterResult{std::nullopt, std::move(errors)});
 }
 
-std::string GltfConverters::toLowerCase(const std::string_view& str) {
+/*static*/
+void GltfConverters::registerDefaultConvertersOnce() {
+  static std::once_flag flag;
+  std::call_once(flag, [&]() {
+    GltfConverters::_loadersByMagic.emplace(
+        "glTF",
+        BinaryToGltfConverter::convert);
+    GltfConverters::_loadersByMagic.emplace(
+        "b3dm",
+        B3dmToGltfConverter::convert);
+    GltfConverters::_loadersByMagic.emplace(
+        "cmpt",
+        CmptToGltfConverter::convert);
+    GltfConverters::_loadersByMagic.emplace(
+        "i3dm",
+        I3dmToGltfConverter::convert);
+    GltfConverters::_loadersByMagic.emplace(
+        "pnts",
+        PntsToGltfConverter::convert);
+
+    GltfConverters::_loadersByFileExtension.emplace(
+        ".gltf",
+        BinaryToGltfConverter::convert);
+    GltfConverters::_loadersByFileExtension.emplace(
+        ".glb",
+        BinaryToGltfConverter::convert);
+  });
+}
+
+/*static*/ std::string
+GltfConverters::toLowerCase(const std::string_view& str) {
   std::string result;
   std::transform(
       str.begin(),
@@ -115,7 +156,8 @@ std::string GltfConverters::toLowerCase(const std::string_view& str) {
   return result;
 }
 
-std::string GltfConverters::getFileExtension(const std::string_view& filePath) {
+/*static*/ std::string
+GltfConverters::getFileExtension(const std::string_view& filePath) {
   std::string_view urlWithoutQueries = filePath.substr(0, filePath.find('?'));
   size_t extensionPos = urlWithoutQueries.rfind('.');
   if (extensionPos < urlWithoutQueries.size()) {
@@ -127,9 +169,11 @@ std::string GltfConverters::getFileExtension(const std::string_view& filePath) {
   return "";
 }
 
-GltfConverters::ConverterFunction GltfConverters::getConverterByFileExtension(
+/*static*/ GltfConverters::ConverterFunction
+GltfConverters::getConverterByFileExtension(
     const std::string& filePath,
     std::string& extension) {
+  registerDefaultConvertersOnce();
   extension = getFileExtension(filePath);
   auto itExtension = _loadersByFileExtension.find(extension);
   if (itExtension != _loadersByFileExtension.end()) {
@@ -139,9 +183,11 @@ GltfConverters::ConverterFunction GltfConverters::getConverterByFileExtension(
   return nullptr;
 }
 
-GltfConverters::ConverterFunction GltfConverters::getConverterByMagic(
+/*static*/ GltfConverters::ConverterFunction
+GltfConverters::getConverterByMagic(
     const std::span<const std::byte>& content,
     std::string& magic) {
+  registerDefaultConvertersOnce();
   if (content.size() >= 4) {
     magic = std::string(reinterpret_cast<const char*>(content.data()), 4);
     auto converterIter = _loadersByMagic.find(magic);
