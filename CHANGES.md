@@ -4,7 +4,7 @@
 
 ##### Additions :tada:
 
-- Added support for 3D Tiles 2.0 tilesets from Cesium ion.
+- Added support for loading 3D Tiles 2.0 tilesets from Cesium ion.
 
 ##### Fixes :wrench:
 

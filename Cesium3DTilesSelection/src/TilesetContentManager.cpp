@@ -25,10 +25,8 @@
 #include <Cesium3DTilesSelection/TilesetLoadFailureDetails.h>
 #include <Cesium3DTilesSelection/TilesetOptions.h>
 #include <CesiumAsync/Future.h>
-#include <CesiumAsync/HttpHeaders.h>
 #include <CesiumAsync/IAssetAccessor.h>
 #include <CesiumAsync/IAssetRequest.h>
-#include <CesiumAsync/IAssetResponse.h>
 #include <CesiumAsync/SharedFuture.h>
 #include <CesiumGeometry/Axis.h>
 #include <CesiumGeometry/QuadtreeTileID.h>
@@ -54,10 +52,8 @@
 #include <CesiumUtility/Tracing.h>
 #include <CesiumUtility/joinToString.h>
 
-#include <fmt/format.h>
 #include <glm/common.hpp>
 #include <glm/ext/vector_double2.hpp>
-#include <spdlog/logger.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>

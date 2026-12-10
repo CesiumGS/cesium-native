@@ -59,7 +59,7 @@ struct IonLoaderParameters {
   std::vector<CesiumAsync::IAssetAccessor::THeader> requestHeaders;
 };
 
-// Not synchronized; only access from the main thread.
+// Must only be accessed from the main thread.
 std::unordered_map<std::string, AssetEndpoint> endpointCache;
 
 IonLoaderParameters createIonLoaderParameters(
