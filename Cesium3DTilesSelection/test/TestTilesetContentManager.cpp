@@ -1,3 +1,4 @@
+#include "MockTilesetContentManager.h"
 #include "SimplePrepareRendererResource.h"
 #include "TilesetContentManager.h"
 #include "TilesetJsonLoader.h"
@@ -2664,5 +2665,124 @@ TEST_CASE("Test glTF modifier preserves raster overlay mappings") {
       attachOverlays();
       CHECK(tile.getMappedRasterTiles().size() == 2);
     }
+  }
+}
+
+TEST_CASE("Unloading a tile clears idle latent children and recreates them") {
+  auto pMockedAssetAccessor = std::make_shared<SimpleAssetAccessor>(
+      std::map<std::string, std::shared_ptr<SimpleAssetRequest>>{});
+  auto pMockedPrepareRendererResources =
+      std::make_shared<SimplePrepareRendererResource>();
+  CesiumAsync::AsyncSystem asyncSystem{std::make_shared<SimpleTaskProcessor>()};
+  auto pMockedCreditSystem = std::make_shared<CreditSystem>();
+
+  TilesetExternals externals{
+      pMockedAssetAccessor,
+      pMockedPrepareRendererResources,
+      asyncSystem,
+      pMockedCreditSystem};
+
+  CesiumGltf::Model model;
+  CesiumGltf::Buffer& buffer = model.buffers.emplace_back();
+  buffer.byteLength = 32;
+  buffer.cesium.data.resize(32);
+
+  auto pMockedLoader = std::make_unique<SimpleTilesetContentLoader>();
+  SimpleTilesetContentLoader* pLoader = pMockedLoader.get();
+  pLoader->mockLoadTileContent = {
+      std::move(model),
+      CesiumGeometry::Axis::Y,
+      std::nullopt,
+      std::nullopt,
+      std::nullopt,
+      nullptr,
+      nullptr,
+      {},
+      TileLoadResultState::Success,
+      Ellipsoid::WGS84};
+
+  auto pRootTile = std::make_unique<Tile>(pLoader);
+  // A loadable id is what makes the tile eligible for unloading.
+  pRootTile->setTileID("root");
+
+  TilesetOptions options{};
+  options.contentOptions.generateMissingNormalsSmooth = true;
+
+  IntrusivePointer<TilesetContentManager> pManager =
+      TilesetContentManager::createFromLoader(
+          externals,
+          options,
+          std::move(pMockedLoader),
+          std::move(pRootTile));
+
+  // createFromLoader installs the loader on the main thread.
+  pManager->waitUntilIdle(5000.0);
+  Tile& tile = *pManager->getRootTile();
+  pManager->loadTileContent(tile, options);
+  pManager->waitUntilIdle(5000.0);
+  REQUIRE(tile.getState() == TileLoadState::ContentLoaded);
+  REQUIRE(tile.isRenderContent());
+  REQUIRE(pManager->getTotalDataUsed() > 0);
+
+  // createTileChildren moves the mock result, so fill it again before each
+  // call to createLatentChildrenIfNecessary.
+  auto refillLatentChild = [pLoader]() {
+    pLoader->mockCreateTileChildren.children.clear();
+    pLoader->mockCreateTileChildren.children.emplace_back(pLoader);
+    pLoader->mockCreateTileChildren.children.back().setTileID(
+        QuadtreeTileID(1, 0, 0));
+    pLoader->mockCreateTileChildren.state = TileLoadResultState::Success;
+  };
+
+  SUBCASE("idle latent children are removed and can be created again") {
+    refillLatentChild();
+    pManager->createLatentChildrenIfNecessary(tile, options);
+
+    REQUIRE(tile.getChildren().size() == 1);
+    CHECK(tile.getChildren().front().getState() == TileLoadState::Unloaded);
+    CHECK(tile.getChildren().front().getReferenceCount() == 0);
+    CHECK(!MockTilesetContentManagerTestFixture::getMightHaveLatentChildren(
+        tile));
+
+    const UnloadTileContentResult removed = pManager->unloadTileContent(tile);
+    CHECK(removed == UnloadTileContentResult::RemoveAndClearChildren);
+    // A mismatch leaves the tile loaded. Skip the rest of this subcase so the
+    // runner can still enter the next one; do not return from the test.
+    if (removed == UnloadTileContentResult::RemoveAndClearChildren) {
+      CHECK(tile.getState() == TileLoadState::Unloaded);
+      // The result asks the caller to clear; this method does not do it.
+      CHECK(tile.getChildren().size() == 1);
+
+      pManager->markTileEligibleForContentUnloading(tile);
+      const int64_t used = pManager->getTotalDataUsed();
+      pManager->unloadCachedBytes(used - 1, 0.0);
+
+      CHECK(tile.getChildren().empty());
+      CHECK(MockTilesetContentManagerTestFixture::getMightHaveLatentChildren(
+          tile));
+
+      refillLatentChild();
+      pManager->createLatentChildrenIfNecessary(tile, options);
+      CHECK(tile.getChildren().size() == 1);
+      CHECK(tile.getChildren().front().getState() == TileLoadState::Unloaded);
+      CHECK(tile.getChildren().front().getReferenceCount() == 0);
+      CHECK(!MockTilesetContentManagerTestFixture::getMightHaveLatentChildren(
+          tile));
+    }
+  }
+
+  SUBCASE("a referenced latent child is kept") {
+    refillLatentChild();
+    pManager->createLatentChildrenIfNecessary(tile, options);
+    REQUIRE(tile.getChildren().size() == 1);
+    tile.getChildren().front().addReference();
+
+    REQUIRE(
+        pManager->unloadTileContent(tile) == UnloadTileContentResult::Keep);
+    CHECK(tile.getState() == TileLoadState::ContentLoaded);
+    CHECK(tile.getChildren().size() == 1);
+    CHECK(tile.isRenderContent());
+
+    tile.getChildren().front().releaseReference();
   }
 }
