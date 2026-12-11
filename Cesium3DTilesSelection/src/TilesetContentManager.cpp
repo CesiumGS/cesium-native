@@ -1537,12 +1537,11 @@ UnloadTileContentResult TilesetContentManager::unloadTileContent(Tile& tile) {
   }
 
   // Latent children (implicit tiling, quantized-mesh) are not part of the
-  // cached byte count. Leave the tile untouched while any of them is still in
-  // use; once they are idle, the Remove results below also clear them.
-  const bool clearLatentChildren = tile.getLatentChildrenCreated();
-  if (clearLatentChildren && !isLatentChildSubtreeIdle(tile)) {
-    return UnloadTileContentResult::Keep;
-  }
+  // cached byte count. Unload this tile the same way as any other tile,
+  // including the Unloading state while a child is upsampling. Destroy those
+  // children only once the subtree is idle.
+  const bool clearLatentChildren =
+      tile.getLatentChildrenCreated() && isLatentChildSubtreeIdle(tile);
   const UnloadTileContentResult removeResult =
       clearLatentChildren ? UnloadTileContentResult::RemoveAndClearChildren
                           : UnloadTileContentResult::Remove;

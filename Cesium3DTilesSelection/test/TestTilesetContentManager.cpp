@@ -2771,18 +2771,69 @@ TEST_CASE("Unloading a tile clears idle latent children and recreates them") {
     }
   }
 
-  SUBCASE("a referenced latent child is kept") {
+  SUBCASE("a referenced unloaded latent child drops the parent content") {
     refillLatentChild();
     pManager->createLatentChildrenIfNecessary(tile, options);
     REQUIRE(tile.getChildren().size() == 1);
     tile.getChildren().front().addReference();
 
-    REQUIRE(
-        pManager->unloadTileContent(tile) == UnloadTileContentResult::Keep);
-    CHECK(tile.getState() == TileLoadState::ContentLoaded);
+    // The parent content is dropped and the child stays. Clearing children
+    // here would free a tile that is still referenced.
+    CHECK(pManager->unloadTileContent(tile) == UnloadTileContentResult::Remove);
+    CHECK(tile.getState() == TileLoadState::Unloaded);
+    CHECK(!tile.isRenderContent());
     CHECK(tile.getChildren().size() == 1);
-    CHECK(tile.isRenderContent());
 
     tile.getChildren().front().releaseReference();
+  }
+
+  SUBCASE("an upsampling latent child leaves the parent unloading") {
+    pLoader->mockCreateTileChildren.children.clear();
+    pLoader->mockCreateTileChildren.children.emplace_back(pLoader);
+    pLoader->mockCreateTileChildren.children.back().setTileID(
+        UpsampledQuadtreeNode{QuadtreeTileID(1, 0, 0)});
+    pLoader->mockCreateTileChildren.state = TileLoadResultState::Success;
+    pManager->createLatentChildrenIfNecessary(tile, options);
+    REQUIRE(tile.getChildren().size() == 1);
+
+    // A missing quantized-mesh sibling is an UpsampledQuadtreeNode. That id is
+    // loadable, so ContentLoading makes the subtree not idle, but the parent
+    // must still reach Unloading: upsample captures the parent model.
+    Tile& child = tile.getChildren().front();
+    REQUIRE(
+        std::holds_alternative<UpsampledQuadtreeNode>(child.getTileID()));
+
+    pManager->updateTileContent(tile, options);
+    REQUIRE(tile.getState() == TileLoadState::Done);
+
+    CesiumGltf::Model childModel;
+    CesiumGltf::Buffer& childBuffer = childModel.buffers.emplace_back();
+    childBuffer.byteLength = 32;
+    childBuffer.cesium.data.resize(32);
+    pLoader->mockLoadTileContent = {
+        std::move(childModel),
+        CesiumGeometry::Axis::Y,
+        std::nullopt,
+        std::nullopt,
+        std::nullopt,
+        nullptr,
+        nullptr,
+        {},
+        TileLoadResultState::Success,
+        Ellipsoid::WGS84};
+    pManager->loadTileContent(child, options);
+    REQUIRE(child.getState() == TileLoadState::ContentLoading);
+
+    CHECK(pManager->unloadTileContent(tile) == UnloadTileContentResult::Keep);
+    CHECK(tile.getState() == TileLoadState::Unloading);
+    CHECK(tile.isRenderContent());
+    CHECK(tile.getChildren().size() == 1);
+
+    // Let the child load finish, then drop both contents so destruction does
+    // not assert on a leftover reference or an in-progress load.
+    pManager->waitUntilIdle(5000.0);
+    CHECK(child.getState() == TileLoadState::ContentLoaded);
+    pManager->unloadTileContent(tile);
+    pManager->unloadTileContent(child);
   }
 }
