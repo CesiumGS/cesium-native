@@ -47,19 +47,19 @@ TEST_CASE("MetadataQuery") {
             schema,
             withoutSemantic,
             "SOME_SEMANTIC");
-    CHECK(!foundProperty1);
+    CHECK_UNARY_FALSE(foundProperty1);
 
     std::optional<FoundMetadataProperty> foundProperty2 =
         MetadataQuery::findFirstPropertyWithSemantic(
             schema,
             withSemantic,
             "SOME_SEMANTIC");
-    REQUIRE(foundProperty2);
-    CHECK(foundProperty2->classIdentifier == "someClass");
-    CHECK(&foundProperty2->classDefinition == &classDefinition);
-    CHECK(foundProperty2->propertyIdentifier == "somePropertyWithSemantic");
-    CHECK(&foundProperty2->propertyDefinition == &classProperty2);
-    CHECK(foundProperty2->propertyValue.getStringOrDefault("") == "the value");
+    REQUIRE_UNARY(foundProperty2);
+    CHECK_EQ(foundProperty2->classIdentifier, "someClass");
+    CHECK_EQ(&foundProperty2->classDefinition, &classDefinition);
+    CHECK_EQ(foundProperty2->propertyIdentifier, "somePropertyWithSemantic");
+    CHECK_EQ(&foundProperty2->propertyDefinition, &classProperty2);
+    CHECK_EQ(foundProperty2->propertyValue.getStringOrDefault(""), "the value");
 
     ExtensionExtStructuralMetadata withUnknownClass = withSemantic;
     withUnknownClass.classProperty = "unknownClass";
@@ -69,6 +69,6 @@ TEST_CASE("MetadataQuery") {
             schema,
             withUnknownClass,
             "SOME_SEMANTIC");
-    CHECK(!foundProperty3);
+    CHECK_UNARY_FALSE(foundProperty3);
   }
 }

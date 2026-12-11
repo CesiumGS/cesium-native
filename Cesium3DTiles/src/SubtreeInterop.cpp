@@ -1,4 +1,4 @@
-#include "moveExtensibleObjectProperties.h"
+#include "mergeExtensibleObjectProperties.h"
 
 #include <Cesium3DTiles/SubtreeInterop.h>
 #include <CesiumGltf/Availability.h>
@@ -52,7 +52,7 @@ SubtreeInterop::convertBuffer(CesiumTilesetJson::Buffer&& buffer) {
   result.byteLength = buffer.byteLength;
   result.cesium = convertBufferCesium(std::move(buffer.cesium));
 
-  moveExtensibleObjectProperties(result, buffer);
+  mergeExtensibleObjectProperties(result, buffer);
   return Result(result);
   ;
 }
@@ -76,7 +76,7 @@ SubtreeInterop::convertBuffer(CesiumGltf::Buffer&& buffer) {
     return Result<CesiumTilesetJson::Buffer>(errors);
   }
 
-  moveExtensibleObjectProperties(result, buffer);
+  mergeExtensibleObjectProperties(result, buffer);
   return Result(result);
 }
 
@@ -100,7 +100,7 @@ SubtreeInterop::convertBufferView(CesiumTilesetJson::BufferView&& bufferView) {
   result.byteLength = bufferView.byteLength;
   result.byteOffset = bufferView.byteOffset;
 
-  moveExtensibleObjectProperties(result, bufferView);
+  mergeExtensibleObjectProperties(result, bufferView);
   return result;
 }
 
@@ -116,7 +116,7 @@ SubtreeInterop::convertBufferView(CesiumGltf::BufferView&& bufferView) {
   result.byteLength = bufferView.byteLength;
   result.byteOffset = bufferView.byteOffset;
 
-  moveExtensibleObjectProperties(result, bufferView);
+  mergeExtensibleObjectProperties(result, bufferView);
 
   CesiumUtility::ErrorList errors;
   if (bufferView.byteStride) {
@@ -162,7 +162,7 @@ CesiumGltf::Availability SubtreeInterop::convertAvailability(
       CesiumTilesetJson::Availability::Constant::AVAILABLE);
   result.constant = availability.constant;
 
-  moveExtensibleObjectProperties(result, availability);
+  mergeExtensibleObjectProperties(result, availability);
   return result;
 }
 
@@ -183,7 +183,7 @@ SubtreeInterop::convertAvailability(CesiumGltf::Availability&& availability) {
       CesiumTilesetJson::Availability::Constant::AVAILABLE);
   result.constant = availability.constant;
 
-  moveExtensibleObjectProperties(result, availability);
+  mergeExtensibleObjectProperties(result, availability);
   return result;
 }
 
@@ -317,7 +317,7 @@ mergeContentAvailability(CesiumTilesetJson::Subtree& subtree) {
 CesiumUtility::Result<CesiumGltf::Model>
 SubtreeInterop::convertToGltfModel(CesiumTilesetJson::Subtree&& subtree) {
   CesiumGltf::Model model;
-  moveExtensibleObjectProperties(model, subtree);
+  mergeExtensibleObjectProperties(model, subtree);
 
   // Content availability requires more effort to convert due to multiple
   // contents in 3D Tiles 1.1. Merge it into a single availability object before

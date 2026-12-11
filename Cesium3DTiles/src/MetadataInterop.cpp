@@ -1,13 +1,15 @@
-﻿#include "moveExtensibleObjectProperties.h"
+﻿#include "mergeExtensibleObjectProperties.h"
 
 #include <Cesium3DTiles/MetadataInterop.h>
 #include <CesiumGltf/Class.h>
 #include <CesiumGltf/ClassProperty.h>
 #include <CesiumGltf/ExtensionExtStructuralMetadata.h>
+#include <CesiumGltf/Layer.h>
 #include <CesiumGltf/Schema.h>
 #include <CesiumGltf/Statistics.h>
 #include <CesiumTilesetJson/Class.h>
 #include <CesiumTilesetJson/ClassProperty.h>
+#include <CesiumTilesetJson/GroupMetadata.h>
 #include <CesiumTilesetJson/MetadataEntity.h>
 #include <CesiumTilesetJson/Schema.h>
 #include <CesiumTilesetJson/Statistics.h>
@@ -39,7 +41,7 @@ CesiumGltf::ClassProperty MetadataInterop::convertClassProperty(
 
   result.semantic = std::move(classProperty.semantic);
 
-  moveExtensibleObjectProperties(result, classProperty);
+  mergeExtensibleObjectProperties(result, classProperty);
   return result;
 }
 
@@ -66,7 +68,7 @@ CesiumTilesetJson::ClassProperty MetadataInterop::convertClassProperty(
 
   result.semantic = std::move(classProperty.semantic);
 
-  moveExtensibleObjectProperties(result, classProperty);
+  mergeExtensibleObjectProperties(result, classProperty);
   return result;
 }
 
@@ -82,7 +84,7 @@ MetadataInterop::convertClass(CesiumTilesetJson::Class&& class_) {
   }
   result.parent = std::move(class_.parent);
 
-  moveExtensibleObjectProperties(result, class_);
+  mergeExtensibleObjectProperties(result, class_);
   return result;
 }
 
@@ -101,7 +103,7 @@ MetadataInterop::convertClass(CesiumGltf::Class&& class_) {
 
   result.parent = std::move(class_.parent);
 
-  moveExtensibleObjectProperties(result, class_);
+  mergeExtensibleObjectProperties(result, class_);
   return result;
 }
 
@@ -111,7 +113,7 @@ MetadataInterop::convertEnumValue(CesiumTilesetJson::EnumValue&& enumValue) {
   result.name = std::move(enumValue.name);
   result.description = std::move(enumValue.description);
   result.value = enumValue.value;
-  moveExtensibleObjectProperties(result, enumValue);
+  mergeExtensibleObjectProperties(result, enumValue);
   return result;
 }
 
@@ -121,7 +123,7 @@ MetadataInterop::convertEnumValue(CesiumGltf::EnumValue&& enumValue) {
   result.name = std::move(enumValue.name);
   result.description = std::move(enumValue.description);
   result.value = enumValue.value;
-  moveExtensibleObjectProperties(result, enumValue);
+  mergeExtensibleObjectProperties(result, enumValue);
   return result;
 }
 
@@ -135,7 +137,7 @@ CesiumGltf::Enum MetadataInterop::convertEnum(CesiumTilesetJson::Enum&& enum_) {
   for (size_t i = 0; i < enum_.values.size(); i++) {
     result.values.emplace_back(convertEnumValue(std::move(enum_.values[i])));
   }
-  moveExtensibleObjectProperties(result, enum_);
+  mergeExtensibleObjectProperties(result, enum_);
   return result;
 }
 
@@ -149,7 +151,7 @@ CesiumTilesetJson::Enum MetadataInterop::convertEnum(CesiumGltf::Enum&& enum_) {
   for (size_t i = 0; i < enum_.values.size(); i++) {
     result.values.emplace_back(convertEnumValue(std::move(enum_.values[i])));
   }
-  moveExtensibleObjectProperties(result, enum_);
+  mergeExtensibleObjectProperties(result, enum_);
   return result;
 }
 
@@ -166,7 +168,7 @@ MetadataInterop::convertSchema(CesiumTilesetJson::Schema&& schema) {
   for (auto& [enumId, enum_] : schema.enums) {
     result.enums.emplace(enumId, convertEnum(std::move(enum_)));
   }
-  moveExtensibleObjectProperties(result, schema);
+  mergeExtensibleObjectProperties(result, schema);
   return result;
 }
 
@@ -183,7 +185,7 @@ MetadataInterop::convertSchema(CesiumGltf::Schema&& schema) {
   for (auto& [enumId, enum_] : schema.enums) {
     result.enums.emplace(enumId, convertEnum(std::move(enum_)));
   }
-  moveExtensibleObjectProperties(result, schema);
+  mergeExtensibleObjectProperties(result, schema);
   return result;
 }
 
@@ -198,7 +200,7 @@ CesiumGltf::PropertyStatistics MetadataInterop::convertPropertyStatistics(
   result.variance = std::move(propertyStatistics.variance);
   result.sum = std::move(propertyStatistics.sum);
   result.occurrences = std::move(propertyStatistics.occurrences);
-  moveExtensibleObjectProperties(result, propertyStatistics);
+  mergeExtensibleObjectProperties(result, propertyStatistics);
   return result;
 }
 
@@ -214,7 +216,7 @@ MetadataInterop::convertPropertyStatistics(
   result.variance = std::move(propertyStatistics.variance);
   result.sum = std::move(propertyStatistics.sum);
   result.occurrences = std::move(propertyStatistics.occurrences);
-  moveExtensibleObjectProperties(result, propertyStatistics);
+  mergeExtensibleObjectProperties(result, propertyStatistics);
   return result;
 }
 
@@ -228,7 +230,7 @@ CesiumGltf::ClassStatistics MetadataInterop::convertClassStatistics(
         propertyId,
         convertPropertyStatistics(std::move(propertyStatistics)));
   }
-  moveExtensibleObjectProperties(result, classStatistics);
+  mergeExtensibleObjectProperties(result, classStatistics);
   return result;
 }
 
@@ -242,7 +244,7 @@ CesiumTilesetJson::ClassStatistics MetadataInterop::convertClassStatistics(
         propertyId,
         convertPropertyStatistics(std::move(propertyStatistics)));
   }
-  moveExtensibleObjectProperties(result, classStatistics);
+  mergeExtensibleObjectProperties(result, classStatistics);
   return result;
 }
 
@@ -255,7 +257,7 @@ MetadataInterop::convertStatistics(CesiumTilesetJson::Statistics&& statistics) {
         classId,
         convertClassStatistics(std::move(classStatistics)));
   }
-  moveExtensibleObjectProperties(result, statistics);
+  mergeExtensibleObjectProperties(result, statistics);
   return result;
 }
 
@@ -268,7 +270,7 @@ MetadataInterop::convertStatistics(CesiumGltf::Statistics&& statistics) {
         classId,
         convertClassStatistics(std::move(classStatistics)));
   }
-  moveExtensibleObjectProperties(result, statistics);
+  mergeExtensibleObjectProperties(result, statistics);
   return result;
 }
 
@@ -278,7 +280,7 @@ MetadataInterop::convertMetadataEntity(
   CesiumGltf::ExtensionExtStructuralMetadata result;
   result.classProperty = std::move(metadataEntity.classProperty);
   result.properties = std::move(metadataEntity.properties);
-  moveExtensibleObjectProperties(result, metadataEntity);
+  mergeExtensibleObjectProperties(result, metadataEntity);
   return result;
 }
 
@@ -287,8 +289,39 @@ CesiumTilesetJson::MetadataEntity MetadataInterop::convertMetadataEntity(
   CesiumTilesetJson::MetadataEntity result;
   result.classProperty = std::move(metadataEntity.classProperty);
   result.properties = std::move(metadataEntity.properties);
-  moveExtensibleObjectProperties(result, metadataEntity);
+  mergeExtensibleObjectProperties(result, metadataEntity);
   return result;
 }
 
+CesiumGltf::Layer MetadataInterop::convertGroupMetadata(
+    CesiumTilesetJson::GroupMetadata&& groupMetadata,
+    const std::string& groupName) {
+  CesiumGltf::Layer result;
+  result.name = groupName;
+
+  auto& metadataEntity =
+      result.addExtension<CesiumGltf::ExtensionExtStructuralMetadata>();
+  metadataEntity.classProperty = std::move(groupMetadata.classProperty);
+  metadataEntity.properties = std::move(groupMetadata.properties);
+  mergeExtensibleObjectProperties(metadataEntity, groupMetadata);
+  return result;
+}
+
+CesiumTilesetJson::GroupMetadata
+MetadataInterop::convertLayer(CesiumGltf::Layer&& layer) {
+  CesiumTilesetJson::GroupMetadata result;
+  mergeExtensibleObjectProperties(result, layer);
+
+  if (auto* pMetadataEntity =
+          layer.getExtension<CesiumGltf::ExtensionExtStructuralMetadata>()) {
+    result.classProperty = std::move(pMetadataEntity->classProperty);
+    result.properties = std::move(pMetadataEntity->properties);
+    mergeExtensibleObjectProperties(result, *pMetadataEntity);
+  }
+
+  // No counterpart to `name` in `GroupMetadata`, so just store it in extras.
+  result.extras.emplace("name", CesiumUtility::JsonValue(layer.name));
+
+  return result;
+}
 } // namespace Cesium3DTiles

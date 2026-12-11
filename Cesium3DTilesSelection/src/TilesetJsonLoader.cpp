@@ -628,7 +628,6 @@ void removeRootPropertyAndParseTilesetMetadata(
     metadata.extensionsUsed = std::move(tileset.extensionsUsed);
     metadata.extras = std::move(tileset.extras);
     metadata.geometricError = tileset.geometricError;
-    metadata.groups = std::move(tileset.groups);
     metadata.properties = std::move(tileset.properties);
 
     if (tileset.schema) {
@@ -646,6 +645,22 @@ void removeRootPropertyAndParseTilesetMetadata(
     if (tileset.metadata) {
       metadata.metadata.emplace(
           MetadataInterop::convertMetadataEntity(std::move(*tileset.metadata)));
+    }
+
+    if (!tileset.groups.empty()) {
+      metadata.layers.reserve(tileset.groups.size());
+      for (size_t i = 0; i < tileset.groups.size(); ++i) {
+        CesiumTilesetJson::GroupMetadata& groupMetadata = tileset.groups[i];
+        std::string groupName = fmt::format("group {}", i);
+        if (groupMetadata.extras.contains("name")) {
+          groupName =
+              groupMetadata.extras["name"].getStringOrDefault(groupName);
+        }
+
+        metadata.layers.emplace_back(MetadataInterop::convertGroupMetadata(
+            std::move(groupMetadata),
+            groupName));
+      }
     }
 
     metadata.unknownProperties = std::move(tileset.unknownProperties);

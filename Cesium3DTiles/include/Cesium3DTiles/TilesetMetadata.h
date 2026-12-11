@@ -3,10 +3,10 @@
 #include <Cesium3DTiles/Library.h>
 #include <CesiumAsync/SharedFuture.h>
 #include <CesiumGltf/ExtensionExtStructuralMetadata.h>
+#include <CesiumGltf/Layer.h>
 #include <CesiumGltf/Schema.h>
 #include <CesiumGltf/Statistics.h>
 #include <CesiumTilesetJson/Asset.h>
-#include <CesiumTilesetJson/GroupMetadata.h>
 #include <CesiumTilesetJson/Properties.h>
 #include <CesiumTilesetJson/Statistics.h>
 #include <CesiumUtility/ExtensibleObject.h>
@@ -79,11 +79,12 @@ public:
   std::optional<CesiumGltf::Statistics> statistics;
 
   /**
-   * @brief An array of groups that tile content may belong to. Each element of
-   * this array is a metadata entity that describes the group. The tile content
-   * `group` property is an index into this array.
+   * @brief An array of @ref CesiumGltf::Layer instances from @ref
+   * CesiumGltf::ExtensionModel3dTilesLayers that tile content may belong to.
+   * @ref CesiumGltf::ExtensionNode3dTilesLayers::layer is an index into this
+   * array.
    */
-  std::vector<CesiumTilesetJson::GroupMetadata> groups;
+  std::vector<CesiumGltf::Layer> layers;
 
   /**
    * @brief A metadata entity that is associated with this tileset.

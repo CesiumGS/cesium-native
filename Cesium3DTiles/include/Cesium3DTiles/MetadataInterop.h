@@ -8,6 +8,7 @@ struct ClassProperty;
 struct ClassStatistics;
 struct Enum;
 struct EnumValue;
+struct Layer;
 struct PropertyStatistics;
 struct Schema;
 struct Statistics;
@@ -20,6 +21,7 @@ struct ClassProperty;
 struct ClassStatistics;
 struct Enum;
 struct EnumValue;
+struct GroupMetadata;
 struct PropertyStatistics;
 struct Schema;
 struct Statistics;
@@ -213,5 +215,26 @@ public:
    */
   static CesiumTilesetJson::MetadataEntity convertMetadataEntity(
       CesiumGltf::ExtensionExtStructuralMetadata&& metadataEntity);
+
+  /**
+   * @brief Converts a @ref CesiumTilesetJson::GroupMetadata to a @ref
+   * CesiumGltf::Layer.
+   *
+   * @param layer The @ref CesiumTilesetJson::GroupMetadata to convert.
+   * @returns The group metadataconverted to a layer.
+   */
+  static CesiumGltf::Layer convertGroupMetadata(
+      CesiumTilesetJson::GroupMetadata&& groupMetadata,
+      const std::string& groupName);
+
+  /**
+   * @brief Converts a @ref CesiumGltf::Layer to a @ref
+   * CesiumTilesetJson::GroupMetadata.
+   *
+   * @param layer The @ref CesiumGltf::Layer to convert.
+   * @returns The layer converted to group metadata.
+   */
+  static CesiumTilesetJson::GroupMetadata
+  convertLayer(CesiumGltf::Layer&& layer);
 };
 } // namespace Cesium3DTiles

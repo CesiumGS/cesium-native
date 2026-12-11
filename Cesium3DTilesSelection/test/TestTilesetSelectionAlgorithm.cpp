@@ -1317,10 +1317,19 @@ TEST_CASE("Makes metadata available on external tilesets") {
   }
 
   REQUIRE(pExternalContent);
+  REQUIRE_EQ(pExternalContent->metadata.layers.size(), 2);
 
-  REQUIRE(pExternalContent->metadata.groups.size() == 2);
-  CHECK(pExternalContent->metadata.groups[0].classProperty == "someClass");
-  CHECK(pExternalContent->metadata.groups[1].classProperty == "someClass");
+  auto* pLayerMetadata =
+      pExternalContent->metadata.layers[0]
+          .getExtension<CesiumGltf::ExtensionExtStructuralMetadata>();
+  REQUIRE(pLayerMetadata);
+  CHECK_EQ(pLayerMetadata->classProperty, "someClass");
+
+  pLayerMetadata =
+      pExternalContent->metadata.layers[1]
+          .getExtension<CesiumGltf::ExtensionExtStructuralMetadata>();
+  REQUIRE(pLayerMetadata);
+  CHECK_EQ(pLayerMetadata->classProperty, "someClass");
 }
 
 TEST_CASE("Allows access to material variants") {
@@ -1449,7 +1458,7 @@ TEST_CASE("Allows access to material variants in an external schema") {
         wasCalled = true;
         REQUIRE(pMetadata);
         REQUIRE(pMetadata->pSchema);
-        REQUIRE(pMetadata->metadata);
+        REQUIRE_UNARY(pMetadata->metadata);
 
         std::optional<FoundMetadataProperty> found1 =
             MetadataQuery::findFirstPropertyWithSemantic(
@@ -1457,42 +1466,44 @@ TEST_CASE("Allows access to material variants in an external schema") {
                 *pMetadata->metadata,
                 "MATERIAL_VARIANTS");
         REQUIRE(found1);
-        CHECK(found1->classIdentifier == "MaterialVariants");
-        CHECK(found1->classDefinition.properties.size() == 1);
-        CHECK(found1->propertyIdentifier == "material_variants");
-        CHECK(
-            found1->propertyDefinition.description ==
+        CHECK_EQ(found1->classIdentifier, "MaterialVariants");
+        CHECK_EQ(found1->classDefinition.properties.size(), 1);
+        CHECK_EQ(found1->propertyIdentifier, "material_variants");
+        CHECK_EQ(
+            found1->propertyDefinition.description,
             "Names of material variants to be expected in the glTF assets");
         REQUIRE(found1->propertyValue.isArray());
 
         std::vector<std::string> variants =
             found1->propertyValue.getArrayOfStrings("");
         REQUIRE(variants.size() == 4);
-        CHECK(variants[0] == "RGB");
-        CHECK(variants[1] == "RRR");
-        CHECK(variants[2] == "GGG");
-        CHECK(variants[3] == "BBB");
+        CHECK_EQ(variants[0], "RGB");
+        CHECK_EQ(variants[1], "RRR");
+        CHECK_EQ(variants[2], "GGG");
+        CHECK_EQ(variants[3], "BBB");
 
-        // TODO GROUPS TO LAYERS
-        // std::vector<std::vector<std::string>> variantsByGroup;
-        // for (const CesiumTilesetJson::GroupMetadata& group :
-        //      pMetadata->groups) {
-        //   std::optional< FoundMetadataProperty> found2 =
-        //   MetadataQuery::findFirstPropertyWithSemantic(
-        //           *pMetadata->pSchema,
-        //           group,
-        //           "MATERIAL_VARIANTS");
-        //   REQUIRE(found2);
-        //   REQUIRE(found2->propertyValue.isArray());
-        //   variantsByGroup.emplace_back(
-        //       found2->propertyValue.getArrayOfStrings(""));
-        // }
+        std::vector<std::vector<std::string>> variantsByLayer;
+        for (const CesiumGltf::Layer& layer : pMetadata->layers) {
+          if (const auto* pExtension =
+                  layer.getExtension<
+                      CesiumGltf::ExtensionExtStructuralMetadata>()) {
+            std::optional<FoundMetadataProperty> found2 =
+                MetadataQuery::findFirstPropertyWithSemantic(
+                    *pMetadata->pSchema,
+                    *pExtension,
+                    "MATERIAL_VARIANTS");
+            REQUIRE(found2);
+            REQUIRE(found2->propertyValue.isArray());
+            variantsByLayer.emplace_back(
+                found2->propertyValue.getArrayOfStrings(""));
+          }
+        }
 
-        // std::vector<std::vector<std::string>> expected = {
-        //    {"RGB", "RRR"},
-        //    {"GGG", "BBB"}};
+        std::vector<std::vector<std::string>> expected = {
+            {"RGB", "RRR"},
+            {"GGG", "BBB"}};
 
-        // CHECK(variantsByGroup == expected);
+        CHECK_EQ(variantsByLayer, expected);
       });
 
   CHECK(!wasCalled);

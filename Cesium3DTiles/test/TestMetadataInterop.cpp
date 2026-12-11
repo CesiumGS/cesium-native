@@ -5,6 +5,7 @@
 #include <CesiumGltf/Enum.h>
 #include <CesiumGltf/EnumValue.h>
 #include <CesiumGltf/ExtensionExtStructuralMetadata.h>
+#include <CesiumGltf/Layer.h>
 #include <CesiumGltf/PropertyStatistics.h>
 #include <CesiumGltf/Schema.h>
 #include <CesiumGltf/Statistics.h>
@@ -13,6 +14,7 @@
 #include <CesiumTilesetJson/ClassStatistics.h>
 #include <CesiumTilesetJson/Enum.h>
 #include <CesiumTilesetJson/EnumValue.h>
+#include <CesiumTilesetJson/GroupMetadata.h>
 #include <CesiumTilesetJson/MetadataEntity.h>
 #include <CesiumTilesetJson/PropertyStatistics.h>
 #include <CesiumTilesetJson/Schema.h>
@@ -475,6 +477,75 @@ TEST_CASE("Test MetadataInterop") {
       CHECK_EQ(result.properties.at("height").getSafeNumber<double>(), 12.5);
       REQUIRE_EQ(result.extras.size(), 1);
       CHECK_EQ(result.extras.at("key").getString(), "value");
+    }
+  }
+
+  SUBCASE("convertGroupMetadata") {
+    CesiumTilesetJson::GroupMetadata group;
+    group.classProperty = "groupClass";
+    group.properties["name"] = JsonValue("myGroup");
+    group.properties["height"] = JsonValue(12.5);
+    group.extras["key"] = "value";
+
+    CesiumGltf::Layer result =
+        MetadataInterop::convertGroupMetadata(std::move(group), "layerName");
+
+    CHECK_EQ(result.name, "layerName");
+    CHECK_UNARY(result.extras.empty());
+
+    const auto* pMetadata =
+        result.getExtension<CesiumGltf::ExtensionExtStructuralMetadata>();
+    REQUIRE(pMetadata);
+    CHECK_EQ(pMetadata->classProperty, "groupClass");
+    REQUIRE_EQ(pMetadata->properties.size(), 2);
+    CHECK_EQ(pMetadata->properties.at("name").getString(), "myGroup");
+    CHECK_EQ(pMetadata->properties.at("height").getSafeNumber<double>(), 12.5);
+    REQUIRE_EQ(pMetadata->extras.size(), 1);
+    CHECK_EQ(pMetadata->extras.at("key").getString(), "value");
+  }
+
+  SUBCASE("convertLayer") {
+    SUBCASE("with EXT_structural_metadata") {
+      CesiumGltf::Layer layer;
+      layer.name = "layerName";
+      layer.extras["layerKey"] = "layerValue";
+      layer.extras["shared"] = "fromLayer";
+
+      auto& metadata =
+          layer.addExtension<CesiumGltf::ExtensionExtStructuralMetadata>();
+      metadata.classProperty = "groupClass";
+      metadata.properties["height"] = JsonValue(12.5);
+      metadata.extras["metadataKey"] = "metadataValue";
+      metadata.extras["shared"] = "fromMetadata";
+
+      CesiumTilesetJson::GroupMetadata result =
+          MetadataInterop::convertLayer(std::move(layer));
+
+      CHECK_EQ(result.classProperty, "groupClass");
+      REQUIRE_EQ(result.properties.size(), 1);
+      CHECK_EQ(result.properties.at("height").getSafeNumber<double>(), 12.5);
+
+      REQUIRE_EQ(result.extras.size(), 4);
+      CHECK_EQ(result.extras.at("name").getString(), "layerName");
+      CHECK_EQ(result.extras.at("layerKey").getString(), "layerValue");
+      CHECK_EQ(result.extras.at("metadataKey").getString(), "metadataValue");
+      // Extras from the metadata extension override those from the layer.
+      CHECK_EQ(result.extras.at("shared").getString(), "fromMetadata");
+    }
+
+    SUBCASE("without EXT_structural_metadata") {
+      CesiumGltf::Layer layer;
+      layer.name = "layerName";
+      layer.extras["layerKey"] = "layerValue";
+
+      CesiumTilesetJson::GroupMetadata result =
+          MetadataInterop::convertLayer(std::move(layer));
+
+      CHECK_UNARY(result.classProperty.empty());
+      CHECK_UNARY(result.properties.empty());
+      REQUIRE_EQ(result.extras.size(), 2);
+      CHECK_EQ(result.extras.at("name").getString(), "layerName");
+      CHECK_EQ(result.extras.at("layerKey").getString(), "layerValue");
     }
   }
 }
