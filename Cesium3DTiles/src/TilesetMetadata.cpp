@@ -91,8 +91,7 @@ SharedFuture<void>& TilesetMetadata::loadSchemaUri(
                       errors)));
                 }
 
-                this->pSchema =
-                    new CesiumGltf::Schema(std::move(*result.value));
+                this->pSchema.emplace(std::move(*result.value));
 
                 promise.resolve();
                 return promise.getFuture();

@@ -307,17 +307,21 @@ CesiumGltf::Layer MetadataInterop::convertGroupMetadata(
   return result;
 }
 
-CesiumTilesetJson::GroupMetadata
+CesiumUtility::Result<CesiumTilesetJson::GroupMetadata>
 MetadataInterop::convertLayer(CesiumGltf::Layer&& layer) {
-  CesiumTilesetJson::GroupMetadata result;
-  mergeExtensibleObjectProperties(result, layer);
-
-  if (auto* pMetadataEntity =
-          layer.getExtension<CesiumGltf::ExtensionExtStructuralMetadata>()) {
-    result.classProperty = std::move(pMetadataEntity->classProperty);
-    result.properties = std::move(pMetadataEntity->properties);
-    mergeExtensibleObjectProperties(result, *pMetadataEntity);
+  auto* pMetadataEntity =
+      layer.getExtension<CesiumGltf::ExtensionExtStructuralMetadata>();
+  if (!pMetadataEntity) {
+    return CesiumUtility::Result<CesiumTilesetJson::GroupMetadata>(
+        CesiumUtility::ErrorList::error(
+            "Layer does not contain a `EXT_structural_metadata` extension to "
+            "construct GroupMetadata from"));
   }
+
+  CesiumTilesetJson::GroupMetadata result;
+  result.classProperty = std::move(pMetadataEntity->classProperty);
+  result.properties = std::move(pMetadataEntity->properties);
+  mergeExtensibleObjectProperties(result, *pMetadataEntity);
 
   // No counterpart to `name` in `GroupMetadata`, so just store it in extras.
   result.extras.emplace("name", CesiumUtility::JsonValue(layer.name));

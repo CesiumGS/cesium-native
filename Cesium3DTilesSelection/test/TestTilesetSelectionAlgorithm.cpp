@@ -1393,25 +1393,27 @@ TEST_CASE("Allows access to material variants") {
   CHECK(variants[2] == "GGG");
   CHECK(variants[3] == "BBB");
 
-  // TODO: GROUPS TO LAYERS
-  // std::vector<std::vector<std::string>> variantsByGroup;
-  // for (const CesiumTilesetJson::GroupMetadata& group : pMetadata->groups) {
-  //   std::optional<FoundMetadataProperty> found2 =
-  //       MetadataQuery::findFirstPropertyWithSemantic(
-  //           *pMetadata->pSchema,
-  //           group,
-  //           "MATERIAL_VARIANTS");
-  //   REQUIRE(found2);
-  //   REQUIRE(found2->propertyValue.isArray());
+  std::vector<std::vector<std::string>> variantsByLayer;
+  for (const CesiumGltf::Layer& layer : pMetadata->layers) {
+    if (auto* pExtension =
+            layer.getExtension<CesiumGltf::ExtensionExtStructuralMetadata>()) {
+      std::optional<FoundMetadataProperty> found2 =
+          MetadataQuery::findFirstPropertyWithSemantic(
+              *pMetadata->pSchema,
+              *pExtension,
+              "MATERIAL_VARIANTS");
+      REQUIRE(found2);
+      REQUIRE(found2->propertyValue.isArray());
 
-  //  variantsByGroup.emplace_back(found2->propertyValue.getArrayOfStrings(""));
-  //}
+      variantsByLayer.emplace_back(found2->propertyValue.getArrayOfStrings(""));
+    }
+  }
 
-  // std::vector<std::vector<std::string>> expected = {
-  //    {"RGB", "RRR"},
-  //    {"GGG", "BBB"}};
+  std::vector<std::vector<std::string>> expected = {
+      {"RGB", "RRR"},
+      {"GGG", "BBB"}};
 
-  // CHECK(variantsByGroup == expected);
+  CHECK_EQ(variantsByLayer, expected);
 }
 
 TEST_CASE("Allows access to material variants in an external schema") {

@@ -221,7 +221,7 @@ public:
    * CesiumGltf::Layer.
    *
    * @param layer The @ref CesiumTilesetJson::GroupMetadata to convert.
-   * @returns The group metadataconverted to a layer.
+   * @returns The group metadata converted to a layer.
    */
   static CesiumGltf::Layer convertGroupMetadata(
       CesiumTilesetJson::GroupMetadata&& groupMetadata,
@@ -232,9 +232,9 @@ public:
    * CesiumTilesetJson::GroupMetadata.
    *
    * @param layer The @ref CesiumGltf::Layer to convert.
-   * @returns The layer converted to group metadata.
+   * @returns The conversion result with potential warnings or errors.
    */
-  static CesiumTilesetJson::GroupMetadata
+  static CesiumUtility::Result<CesiumTilesetJson::GroupMetadata>
   convertLayer(CesiumGltf::Layer&& layer);
 };
 } // namespace Cesium3DTiles
