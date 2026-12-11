@@ -6,7 +6,8 @@
 #include <CesiumAsync/IAssetResponse.h>
 #include <CesiumAsync/Promise.h>
 #include <CesiumAsync/SharedFuture.h>
-#include <CesiumTilesetJsonReader/SchemaReader.h>
+#include <CesiumGltfReader/SchemaReader.h>
+#include <CesiumUtility/IntrusivePointer.h>
 #include <CesiumUtility/joinToString.h>
 
 #include <fmt/format.h>
@@ -18,7 +19,7 @@
 #include <utility>
 
 using namespace CesiumAsync;
-using namespace CesiumTilesetJsonReader;
+using namespace CesiumGltfReader;
 using namespace CesiumUtility;
 
 namespace Cesium3DTiles {
@@ -90,7 +91,8 @@ SharedFuture<void>& TilesetMetadata::loadSchemaUri(
                       errors)));
                 }
 
-                this->schema = std::move(*result.value);
+                this->pSchema =
+                    new CesiumGltf::Schema(std::move(*result.value));
 
                 promise.resolve();
                 return promise.getFuture();

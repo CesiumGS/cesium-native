@@ -381,7 +381,8 @@ TEST_CASE("Test creating tileset json loader") {
     REQUIRE(pExternal);
 
     const TilesetMetadata& metadata = pExternal->metadata;
-    const std::optional<CesiumTilesetJson::Schema>& schema = metadata.schema;
+    const CesiumUtility::IntrusivePointer<CesiumGltf::Schema>& schema =
+        metadata.pSchema;
     REQUIRE(schema);
     CHECK(schema->id == "foo");
   }
@@ -401,7 +402,8 @@ TEST_CASE("Test creating tileset json loader") {
           CesiumTilesetJson::ExtensionContent3dTilesContentVoxels>());
 
     const TilesetMetadata& metadata = pExternal->metadata;
-    const std::optional<CesiumTilesetJson::Schema>& schema = metadata.schema;
+    const CesiumUtility::IntrusivePointer<CesiumGltf::Schema>& schema =
+        metadata.pSchema;
     REQUIRE(schema);
     CHECK(schema->id == "voxel");
   }

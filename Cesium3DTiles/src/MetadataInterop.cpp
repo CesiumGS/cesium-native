@@ -3,10 +3,12 @@
 #include <Cesium3DTiles/MetadataInterop.h>
 #include <CesiumGltf/Class.h>
 #include <CesiumGltf/ClassProperty.h>
+#include <CesiumGltf/ExtensionExtStructuralMetadata.h>
 #include <CesiumGltf/Schema.h>
 #include <CesiumGltf/Statistics.h>
 #include <CesiumTilesetJson/Class.h>
 #include <CesiumTilesetJson/ClassProperty.h>
+#include <CesiumTilesetJson/MetadataEntity.h>
 #include <CesiumTilesetJson/Schema.h>
 #include <CesiumTilesetJson/Statistics.h>
 
@@ -267,6 +269,25 @@ MetadataInterop::convertStatistics(CesiumGltf::Statistics&& statistics) {
         convertClassStatistics(std::move(classStatistics)));
   }
   moveExtensibleObjectProperties(result, statistics);
+  return result;
+}
+
+CesiumGltf::ExtensionExtStructuralMetadata
+MetadataInterop::convertMetadataEntity(
+    CesiumTilesetJson::MetadataEntity&& metadataEntity) {
+  CesiumGltf::ExtensionExtStructuralMetadata result;
+  result.classProperty = std::move(metadataEntity.classProperty);
+  result.properties = std::move(metadataEntity.properties);
+  moveExtensibleObjectProperties(result, metadataEntity);
+  return result;
+}
+
+CesiumTilesetJson::MetadataEntity MetadataInterop::convertMetadataEntity(
+    CesiumGltf::ExtensionExtStructuralMetadata&& metadataEntity) {
+  CesiumTilesetJson::MetadataEntity result;
+  result.classProperty = std::move(metadataEntity.classProperty);
+  result.properties = std::move(metadataEntity.properties);
+  moveExtensibleObjectProperties(result, metadataEntity);
   return result;
 }
 

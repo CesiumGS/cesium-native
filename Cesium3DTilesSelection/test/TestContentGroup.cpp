@@ -22,7 +22,6 @@
 #include <CesiumNativeTests/SimpleTaskProcessor.h>
 #include <CesiumNativeTests/readFile.h>
 #include <CesiumTilesetJson/GroupMetadata.h>
-#include <CesiumTilesetJson/MetadataQuery.h>
 #include <CesiumTilesetJson/Schema.h>
 #include <CesiumUtility/Math.h>
 

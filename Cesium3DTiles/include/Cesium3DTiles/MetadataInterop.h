@@ -11,6 +11,7 @@ struct EnumValue;
 struct PropertyStatistics;
 struct Schema;
 struct Statistics;
+struct ExtensionExtStructuralMetadata;
 } // namespace CesiumGltf
 
 namespace CesiumTilesetJson {
@@ -22,6 +23,7 @@ struct EnumValue;
 struct PropertyStatistics;
 struct Schema;
 struct Statistics;
+struct MetadataEntity;
 } // namespace CesiumTilesetJson
 
 namespace Cesium3DTiles {
@@ -188,5 +190,28 @@ public:
    */
   static CesiumTilesetJson::Statistics
   convertStatistics(CesiumGltf::Statistics&& statistics);
+
+  /**
+   * @brief Converts a @ref
+   * CesiumTilesetJson::MetadataEntity to a @ref
+   * CesiumGltf::ExtensionExtStructuralMetadata.
+   *
+   * @param metadataEntity The @ref CesiumTilesetJson::MetadataEntity to
+   * convert.
+   * @returns The converted metadata entity.
+   */
+  static CesiumGltf::ExtensionExtStructuralMetadata
+  convertMetadataEntity(CesiumTilesetJson::MetadataEntity&& metadataEntity);
+
+  /**
+   * @brief Converts a @ref CesiumGltf::ExtensionExtStructuralMetadata to a @ref
+   * CesiumTilesetJson::MetadataEntity.
+   *
+   * @param metadataEntity The @ref CesiumGltf::ExtensionExtStructuralMetadata
+   * to convert.
+   * @returns The converted metadata entity.
+   */
+  static CesiumTilesetJson::MetadataEntity convertMetadataEntity(
+      CesiumGltf::ExtensionExtStructuralMetadata&& metadataEntity);
 };
 } // namespace Cesium3DTiles

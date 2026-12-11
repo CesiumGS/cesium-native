@@ -7,6 +7,7 @@
 
 #include <Cesium3DTiles/BoundingVolume.h>
 #include <Cesium3DTiles/FileFormat.h>
+#include <Cesium3DTiles/MetadataInterop.h>
 #include <Cesium3DTiles/TileRefine.h>
 #include <Cesium3DTiles/TilesetMetadata.h>
 #include <Cesium3DTilesSelection/Tile.h>
@@ -628,14 +629,25 @@ void removeRootPropertyAndParseTilesetMetadata(
     metadata.extras = std::move(tileset.extras);
     metadata.geometricError = tileset.geometricError;
     metadata.groups = std::move(tileset.groups);
-    metadata.metadata = std::move(tileset.metadata);
     metadata.properties = std::move(tileset.properties);
-    metadata.schema = std::move(tileset.schema);
+
+    if (tileset.schema) {
+      metadata.pSchema.emplace(
+          MetadataInterop::convertSchema(std::move(*tileset.schema)));
+    }
     if (tileset.schemaUri) {
       metadata.schemaUri =
           CesiumUtility::Uri::resolve(baseUrl, *tileset.schemaUri);
     }
-    metadata.statistics = std::move(tileset.statistics);
+    if (tileset.statistics) {
+      metadata.statistics.emplace(
+          MetadataInterop::convertStatistics(std::move(*tileset.statistics)));
+    }
+    if (tileset.metadata) {
+      metadata.metadata.emplace(
+          MetadataInterop::convertMetadataEntity(std::move(*tileset.metadata)));
+    }
+
     metadata.unknownProperties = std::move(tileset.unknownProperties);
   }
 }

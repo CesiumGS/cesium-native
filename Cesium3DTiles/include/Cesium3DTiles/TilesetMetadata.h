@@ -2,12 +2,15 @@
 
 #include <Cesium3DTiles/Library.h>
 #include <CesiumAsync/SharedFuture.h>
+#include <CesiumGltf/ExtensionExtStructuralMetadata.h>
+#include <CesiumGltf/Schema.h>
+#include <CesiumGltf/Statistics.h>
 #include <CesiumTilesetJson/Asset.h>
 #include <CesiumTilesetJson/GroupMetadata.h>
 #include <CesiumTilesetJson/Properties.h>
-#include <CesiumTilesetJson/Schema.h>
 #include <CesiumTilesetJson/Statistics.h>
 #include <CesiumUtility/ExtensibleObject.h>
+#include <CesiumUtility/IntrusivePointer.h>
 
 #include <optional>
 #include <string>
@@ -23,12 +26,29 @@ namespace Cesium3DTiles {
 
 /**
  * @brief Holds the metadata associated with a @ref Tileset or an external
- * tileset. This holds all of the fields of @ref CesiumTilesetJson::Tileset
- * except for the root tile.
+ * tileset.
  */
 class CESIUM3DTILES_API TilesetMetadata
     : public CesiumUtility::ExtensibleObject {
 public:
+  /**
+   * @brief Metadata about the entire tileset. Holds properties from 3D
+   * Tiles 1.0 to 2.0.
+   */
+  struct Asset {
+    /**
+     * @brief The 3D Tiles version. The version defines the JSON schema for the
+     * tileset JSON and the base set of tile formats.
+     */
+    std::string version;
+
+    /**
+     * @brief Application-specific version of this tileset, e.g., for when an
+     * existing tileset is updated.
+     */
+    std::optional<std::string> tilesetVersion;
+  };
+
   ~TilesetMetadata() noexcept;
 
   /**
@@ -42,21 +62,21 @@ public:
   std::unordered_map<std::string, CesiumTilesetJson::Properties> properties;
 
   /**
-   * @brief An object defining the structure of metadata classes and enums. When
-   * this is defined, then `schemaUri` shall be undefined.
+   * @brief A pointer to an object defining the structure of metadata classes
+   * and enums. When this is not null, then `schemaUri` shall be undefined.
    */
-  std::optional<CesiumTilesetJson::Schema> schema;
+  CesiumUtility::IntrusivePointer<CesiumGltf::Schema> pSchema;
 
   /**
    * @brief The URI (or IRI) of the external schema file. When this is defined,
-   * then `schema` shall be undefined.
+   * then `schema` shall be nullptr.
    */
   std::optional<std::string> schemaUri;
 
   /**
    * @brief An object containing statistics about metadata entities.
    */
-  std::optional<CesiumTilesetJson::Statistics> statistics;
+  std::optional<CesiumGltf::Statistics> statistics;
 
   /**
    * @brief An array of groups that tile content may belong to. Each element of
@@ -68,7 +88,7 @@ public:
   /**
    * @brief A metadata entity that is associated with this tileset.
    */
-  std::optional<CesiumTilesetJson::MetadataEntity> metadata;
+  std::optional<CesiumGltf::ExtensionExtStructuralMetadata> metadata;
 
   /**
    * @brief The error, in meters, introduced if this tileset is not rendered. At

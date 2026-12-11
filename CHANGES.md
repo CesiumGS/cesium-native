@@ -2,6 +2,11 @@
 
 ### ? - ?
 
+##### Breaking Changes :mega:
+
+- `Cesium3DTilesSelection::TilesetMetadata` has moved to the `Cesium3DTiles` library, and is now based on glTF 2.1 metadata entities instead of their 3D Tiles 1.1 counterparts.
+- `CesiumTilesetJson::MetadataQuery` has moved to the `Cesium3DTiles` library, and now uses `CesiumGltf::Schema` and `CesiumGltf::ExtensionExtStructuralMetadata` instead of `CesiumTilesetJson::Schema` and `CesiumTilesetJson::MetadataEntity`.
+
 ##### Fixes :wrench:
 
 - `QuantizedMeshLoader` now rejects quantized-mesh tiles with out-of-range triangle or edge indices instead of reading and writing out of bounds. It also handles empty edges and guards against overflow in vertex and index counts.
