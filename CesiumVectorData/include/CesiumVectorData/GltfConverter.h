@@ -53,5 +53,19 @@ public:
    */
   static ConvertSchemaResult convertSchema(
       const CesiumTilesetJson::ExtensionSchemaMaxarContentGeoJson& maxarSchema);
+
+  /**
+   * @brief Look for metadata specifying glTF models and their positions in a
+   * Model's metadata, and instantiate them as glTF 2.1 external assets.
+   * @param model a glTF Model.
+   * @param ellipsoid The ellipsoid used by the model.
+   * @param classKey The name of the metadata class containing reference model
+   * data.
+   */
+  static ConverterResult createReferenceModels(
+      CesiumGltf::Model&& model,
+      const CesiumGeospatial::Ellipsoid& ellipsoid,
+      const std::string& classKey,
+      int32_t rootNodeIndex);
 };
 } // namespace CesiumVectorData

@@ -6,18 +6,23 @@
 #include <CesiumGeospatial/GlobeRectangle.h>
 #include <CesiumGeospatial/GlobeTransforms.h>
 #include <CesiumGltf/Accessor.h>
+#include <CesiumGltf/AccessorUtility.h>
+#include <CesiumGltf/AccessorView.h>
 #include <CesiumGltf/BufferView.h>
 #include <CesiumGltf/Class.h>
 #include <CesiumGltf/ClassProperty.h>
 #include <CesiumGltf/ExtensionExtMeshFeatures.h>
 #include <CesiumGltf/ExtensionModelExtStructuralMetadata.h>
+#include <CesiumGltf/ExternalAsset.h>
 #include <CesiumGltf/FeatureId.h>
+#include <CesiumGltf/File.h>
 #include <CesiumGltf/Material.h>
 #include <CesiumGltf/MaterialPBRMetallicRoughness.h>
 #include <CesiumGltf/Mesh.h>
 #include <CesiumGltf/MeshPrimitive.h>
 #include <CesiumGltf/PropertyTable.h>
 #include <CesiumGltf/PropertyTableProperty.h>
+#include <CesiumGltf/PropertyTableView.h>
 #include <CesiumGltf/Scene.h>
 #include <CesiumGltf/Schema.h>
 #include <CesiumGltfContent/GltfUtilities.h>
@@ -847,7 +852,15 @@ ConverterResult GltfConverter::convert(
   if (pSchema) {
     converter.recordFeatureProperties(pSchema);
   }
-  return {std::move(converter.model), std::move(converter.errorList)};
+  ConverterResult referenceModelsResult = createReferenceModels(
+      std::move(converter.model),
+      ellipsoid,
+      "geoJsonClass",
+      0);
+
+  return {
+      std::move(*referenceModelsResult.value),
+      std::move(referenceModelsResult.errors)};
 }
 
 ConvertSchemaResult GltfConverter::convertSchema(
@@ -856,11 +869,15 @@ ConvertSchemaResult GltfConverter::convertSchema(
   Schema& schema = pSchema.emplace();
   schema.id = "default";
   std::string classKey;
+#if 0
   if (maxarSchema.semantic.empty()) {
-    classKey = "geoJsonClass";
+#endif
+  classKey = "geoJsonClass";
+#if 0
   } else {
     classKey = maxarSchema.semantic;
   }
+#endif
   Class geoJsonClass;
   geoJsonClass.name = classKey;
   for (auto propsIt = maxarSchema.properties.begin();
@@ -881,4 +898,148 @@ ConvertSchemaResult GltfConverter::convertSchema(
   return pSchema;
 }
 
+struct ModelRef {
+  ModelRef(const glm::dvec3& position, int32_t index)
+      : transformedPosition(position), externalAssetIndex(index) {}
+  glm::dvec3 transformedPosition;
+  int32_t externalAssetIndex;
+};
+
+ConverterResult GltfConverter::createReferenceModels(
+    CesiumGltf::Model&& model,
+    const CesiumGeospatial::Ellipsoid& ellipsoid,
+    const std::string& classKey,
+    int32_t rootNodeIndex) {
+  auto* pMetadata = model.getExtension<ExtensionModelExtStructuralMetadata>();
+  if (!pMetadata) {
+    return {
+        std::move(model),
+        ErrorList::warning("The model does not contain metadata.")};
+  }
+  CesiumUtility::IntrusivePointer<CesiumGltf::Schema> pSchema =
+      pMetadata->schema;
+  if (!pSchema) {
+    return {
+        std::move(model),
+        ErrorList::error("The model's metadata does not have a schema.")};
+  }
+  const std::unordered_map<std::string, Class>& classes = pSchema->classes;
+  auto classItr = classes.find(classKey);
+  if (classItr == classes.end()) {
+    return {
+        std::move(model),
+        ErrorList::warning("The metadata schema does not contain class.")};
+  }
+  const Class& featureClass = classItr->second;
+  const std::unordered_map<std::string, ClassProperty>& properties =
+      featureClass.properties;
+  auto classPropertyItr = properties.find("OWT_MDL");
+  if (classPropertyItr == properties.end()) {
+    return {
+        std::move(model),
+        ErrorList::warning(
+            "The reference model property was not found in the schema.")};
+  }
+  const ClassProperty& property = classPropertyItr->second;
+  if (property.type != "STRING") {
+    return {
+        std::move(model),
+        ErrorList::error("The reference model property is not a string.")};
+  }
+  auto propertyTableItr = std::find_if(
+      pMetadata->propertyTables.begin(),
+      pMetadata->propertyTables.end(),
+      [&classKey](const PropertyTable& propTable) {
+        return propTable.classProperty == classKey;
+      });
+  if (propertyTableItr == pMetadata->propertyTables.end()) {
+    return {std::move(model), ErrorList::warning("No class data was found.")};
+  }
+  PropertyTableView view(model, *propertyTableItr);
+  auto propertyView = view.getPropertyView<std::string_view>("OWT_MDL");
+  if (propertyView.status() != PropertyTablePropertyViewStatus::Valid) {
+    return {std::move(model), ErrorList::warning("No model data found.")};
+  }
+  size_t fileIndex = model.files.size();
+  size_t assetIndex = model.externalAssets.size();
+  std::unordered_map<int64_t, int32_t> modelMap;
+  for (int64_t i = 1; i < propertyView.size(); ++i) {
+    std::optional<std::string_view> modelName = propertyView.get(i);
+    if (modelName) {
+      File& file = model.files.emplace_back();
+      file.mimeType = File::MimeType::model_gltf_binary;
+      file.uri = *modelName;
+      ExternalAsset& externalAsset = model.externalAssets.emplace_back();
+      externalAsset.file = int32_t(fileIndex++);
+      modelMap[i] = int32_t(assetIndex);
+      assetIndex++;
+    }
+  }
+  std::vector<ModelRef> referencedModels;
+  // Assume that the complete transform contains a Y up to Z up rotation
+  model.forEachPrimitiveInScene(
+      0,
+      [&](Model&,
+          Node&,
+          Mesh&,
+          MeshPrimitive& prim,
+          const glm::dmat4& transform) {
+        if (!prim.mode == MeshPrimitive::Mode::POINTS) {
+          return;
+        }
+        auto* pFeatureExtension = prim.getExtension<ExtensionExtMeshFeatures>();
+        if (!pFeatureExtension) {
+          return;
+        }
+        PositionAccessorType positionView =
+            getPositionAccessorView(model, prim);
+        std::optional<int32_t> attribute =
+            pFeatureExtension->featureIds[0].attribute;
+        if (!attribute) {
+          return;
+        }
+        FeatureIdAccessorType featureIdView =
+            getFeatureIdAccessorView(model, prim, *attribute);
+        if (std::visit(StatusFromAccessor{}, positionView) !=
+                AccessorViewStatus::Valid ||
+            std::visit(StatusFromAccessor{}, featureIdView) !=
+                AccessorViewStatus::Valid) {
+          return;
+        }
+        int64_t posCount = std::visit(CountFromAccessor{}, positionView);
+        int64_t featureIdCount = std::visit(CountFromAccessor{}, featureIdView);
+        for (int64_t i = 0; i < posCount && i < featureIdCount; ++i) {
+          std::optional<glm::dvec3> position =
+              std::visit(PositionFromAccessor{i}, positionView);
+          int64_t featureId =
+              std::visit(FeatureIdFromAccessor{i}, featureIdView);
+          if (position && featureId > 0 && modelMap.contains(featureId)) {
+            glm::dvec3 globalPos =
+                glm::dvec3(transform * glm::dvec4(*position, 1.0));
+            referencedModels.emplace_back(globalPos, modelMap[featureId]);
+          }
+        }
+      });
+  Node& rootNode = model.nodes[size_t(rootNodeIndex)];
+  std::optional<glm::dmat4x4> rootTransform =
+      CesiumGltfContent::GltfUtilities::getNodeTransform(rootNode);
+  if (!rootTransform) {
+    return {std::move(model), ErrorList::error("root transform is invalid.")};
+  }
+  glm::dmat4x4 rootTransformZUp =
+      CesiumGeometry::Transforms::Y_UP_TO_Z_UP * *rootTransform;
+  glm::dmat4x4 rootInverse = inverse(rootTransformZUp);
+  for (const ModelRef& referencedModel : referencedModels) {
+    glm::dvec3 zUpPos = glm::dvec3(
+        CesiumGeometry::Transforms::Y_UP_TO_Z_UP *
+        glm::dvec4(referencedModel.transformedPosition, 1.0));
+    glm::dmat4x4 modelGlobalFrame =
+        GlobeTransforms::eastNorthUpToFixedFrame(zUpPos, ellipsoid);
+    glm::dmat4x4 modelRelative = rootInverse * modelGlobalFrame;
+    Node& node = model.nodes.emplace_back();
+    node.externalAsset = referencedModel.externalAssetIndex;
+    CesiumGltfContent::GltfUtilities::setNodeTransform(node, modelRelative);
+  }
+  return {std::move(model)};
+}
 } // namespace CesiumVectorData
