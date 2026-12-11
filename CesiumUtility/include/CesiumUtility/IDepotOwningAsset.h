@@ -20,9 +20,21 @@ public:
    * @brief Marks the given asset as a candidate for deletion.
    * Should only be called by @ref SharedAsset. May be called from any thread.
    *
+   * When @p threadOwnsDepotLock is false, the caller still holds one reference
+   * and has not decremented it. The implementation takes the depot lock, does
+   * that decrement, and only then marks the asset for deletion if the count
+   * reached zero. A zero count published before the lock is held can be freed
+   * by another thread while the caller is still waiting on the lock. Callers
+   * that are not dropping the last reference decrement the count themselves
+   * and do not call this method.
+   *
+   * When @p threadOwnsDepotLock is true, the caller already holds the depot
+   * lock and has already decremented the reference count.
+   *
    * @param asset The asset to mark for deletion.
    * @param threadOwnsDepotLock True if the calling thread already owns the
-   * depot lock; otherwise, false.
+   * depot lock and has already decremented the reference count; otherwise,
+   * false.
    */
   virtual void
   markDeletionCandidate(const TAssetType& asset, bool threadOwnsDepotLock) = 0;
