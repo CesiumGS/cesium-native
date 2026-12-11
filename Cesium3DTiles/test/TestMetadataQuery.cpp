@@ -1,20 +1,22 @@
-#include <CesiumTilesetJson/Class.h>
-#include <CesiumTilesetJson/ClassProperty.h>
-#include <CesiumTilesetJson/MetadataEntity.h>
-#include <CesiumTilesetJson/MetadataQuery.h>
-#include <CesiumTilesetJson/Schema.h>
+﻿#include <Cesium3DTiles/MetadataQuery.h>
+#include <CesiumGltf/Class.h>
+#include <CesiumGltf/ClassProperty.h>
+#include <CesiumGltf/ExtensionExtStructuralMetadata.h>
+#include <CesiumGltf/Schema.h>
+#include <CesiumUtility/IntrusivePointer.h>
 #include <CesiumUtility/JsonValue.h>
 
 #include <doctest/doctest.h>
 
 #include <optional>
 
-using namespace CesiumTilesetJson;
+using namespace Cesium3DTiles;
+using namespace CesiumGltf;
 using namespace CesiumUtility;
 
 TEST_CASE("MetadataQuery") {
   SUBCASE("findFirstPropertyWithSemantic") {
-    Schema schema{};
+    Schema schema;
     Class& classDefinition =
         schema.classes.emplace("someClass", Class()).first->second;
 
@@ -31,11 +33,11 @@ TEST_CASE("MetadataQuery") {
     classProperty2.type = ClassProperty::Type::STRING;
     classProperty2.semantic = "SOME_SEMANTIC";
 
-    MetadataEntity withoutSemantic;
+    ExtensionExtStructuralMetadata withoutSemantic;
     withoutSemantic.classProperty = "someClass";
     withoutSemantic.properties.emplace("someProperty", JsonValue(3.0));
 
-    MetadataEntity withSemantic = withoutSemantic;
+    ExtensionExtStructuralMetadata withSemantic = withoutSemantic;
     withSemantic.properties.emplace(
         "somePropertyWithSemantic",
         JsonValue("the value"));
@@ -58,5 +60,15 @@ TEST_CASE("MetadataQuery") {
     CHECK(foundProperty2->propertyIdentifier == "somePropertyWithSemantic");
     CHECK(&foundProperty2->propertyDefinition == &classProperty2);
     CHECK(foundProperty2->propertyValue.getStringOrDefault("") == "the value");
+
+    ExtensionExtStructuralMetadata withUnknownClass = withSemantic;
+    withUnknownClass.classProperty = "unknownClass";
+
+    std::optional<FoundMetadataProperty> foundProperty3 =
+        MetadataQuery::findFirstPropertyWithSemantic(
+            schema,
+            withUnknownClass,
+            "SOME_SEMANTIC");
+    CHECK(!foundProperty3);
   }
 }

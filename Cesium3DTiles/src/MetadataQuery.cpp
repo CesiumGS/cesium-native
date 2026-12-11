@@ -1,33 +1,36 @@
+#include <Cesium3DTiles/MetadataQuery.h>
+#include <CesiumGltf/Class.h>
+#include <CesiumGltf/ClassProperty.h>
+#include <CesiumGltf/ExtensionExtStructuralMetadata.h>
+#include <CesiumGltf/Schema.h>
 #include <CesiumTilesetJson/Class.h>
 #include <CesiumTilesetJson/ClassProperty.h>
 #include <CesiumTilesetJson/MetadataEntity.h>
-#include <CesiumTilesetJson/MetadataQuery.h>
 #include <CesiumTilesetJson/Schema.h>
 
 #include <optional>
 #include <string>
 #include <utility>
 
-namespace CesiumTilesetJson {
+namespace Cesium3DTiles {
 
 std::optional<FoundMetadataProperty>
 MetadataQuery::findFirstPropertyWithSemantic(
-    const Schema& schema,
-    const MetadataEntity& entity,
+    const CesiumGltf::Schema& schema,
+    const CesiumGltf::ExtensionExtStructuralMetadata& entity,
     const std::string& semantic) {
   auto classIt = schema.classes.find(entity.classProperty);
   if (classIt == schema.classes.end()) {
     return std::nullopt;
   }
 
-  const CesiumTilesetJson::Class& klass = classIt->second;
-
+  const CesiumGltf::Class& klass = classIt->second;
   for (const auto& propertyValue : entity.properties) {
     auto propertyIt = klass.properties.find(propertyValue.first);
     if (propertyIt == klass.properties.end())
       continue;
 
-    const ClassProperty& classProperty = propertyIt->second;
+    const CesiumGltf::ClassProperty& classProperty = propertyIt->second;
     if (classProperty.semantic == semantic) {
       return FoundMetadataProperty{
           classIt->first,
@@ -41,4 +44,4 @@ MetadataQuery::findFirstPropertyWithSemantic(
   return std::nullopt;
 }
 
-} // namespace CesiumTilesetJson
+} // namespace Cesium3DTiles
