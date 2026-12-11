@@ -1107,10 +1107,8 @@ void writeJson(
     const CesiumJsonWriter::ExtensionWriterContext& context) {
   jsonWriter.StartObject();
 
-  if (obj.classProperty) {
-    jsonWriter.Key("class");
-    writeJson(obj.classProperty, jsonWriter, context);
-  }
+  jsonWriter.Key("class");
+  writeJson(obj.classProperty, jsonWriter, context);
 
   if (!obj.properties.empty()) {
     jsonWriter.Key("properties");

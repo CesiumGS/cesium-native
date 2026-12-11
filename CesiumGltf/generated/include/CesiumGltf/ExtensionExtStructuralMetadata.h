@@ -6,7 +6,6 @@
 #include <CesiumUtility/ExtensibleObject.h>
 #include <CesiumUtility/JsonValue.h>
 
-#include <optional>
 #include <string>
 #include <unordered_map>
 
@@ -28,7 +27,7 @@ struct CESIUMGLTF_API ExtensionExtStructuralMetadata final
    * @brief The class that property values conform to. The value shall be a
    * class ID declared in the `classes` dictionary of the metadata schema.
    */
-  std::optional<std::string> classProperty;
+  std::string classProperty;
 
   /**
    * @brief A dictionary, where each key corresponds to a property ID in the
@@ -53,9 +52,7 @@ struct CESIUMGLTF_API ExtensionExtStructuralMetadata final
     accum += int64_t(sizeof(ExtensionExtStructuralMetadata));
     accum += CesiumUtility::ExtensibleObject::getSizeBytes() -
              int64_t(sizeof(CesiumUtility::ExtensibleObject));
-    if (this->classProperty) {
-      accum += int64_t(this->classProperty->capacity() * sizeof(char));
-    }
+    accum += int64_t(this->classProperty.capacity() * sizeof(char));
     accum += int64_t(
         this->properties.bucket_count() *
         (sizeof(std::string) + sizeof(CesiumUtility::JsonValue)));
