@@ -256,3 +256,54 @@ TEST_CASE("GlobeRectangle::computeNormalizedCoordinates") {
       glm::dvec2(186.0 / 191.0, 0.5),
       Math::Epsilon6));
 }
+
+TEST_CASE("GlobeRectangle::computeIntersection") {
+  SUBCASE("rectangle crossing the anti-meridian and one touching -180 degrees") {
+    // The intersection is [-180, -175] degrees, but the west edge used to be
+    // computed as +180 degrees, which made the result look empty.
+    const GlobeRectangle crossing =
+        GlobeRectangle::fromDegrees(170.0, -10.0, -170.0, 10.0);
+    const GlobeRectangle other =
+        GlobeRectangle::fromDegrees(-180.0, -10.0, -175.0, 10.0);
+
+    const std::optional<GlobeRectangle> intersection =
+        crossing.computeIntersection(other);
+    REQUIRE(intersection);
+    CHECK(Math::equalsEpsilon(
+        intersection->getWest(),
+        -Math::OnePi,
+        Math::Epsilon14));
+    CHECK(Math::equalsEpsilon(
+        intersection->getEast(),
+        Math::degreesToRadians(-175.0),
+        Math::Epsilon14));
+
+    // The result must not depend on the order of the operands.
+    const std::optional<GlobeRectangle> reversed =
+        other.computeIntersection(crossing);
+    REQUIRE(reversed);
+    CHECK(Math::equalsEpsilon(
+        reversed->getWest(),
+        -Math::OnePi,
+        Math::Epsilon14));
+    CHECK(Math::equalsEpsilon(
+        reversed->getEast(),
+        Math::degreesToRadians(-175.0),
+        Math::Epsilon14));
+  }
+
+  SUBCASE("west edge at +180 degrees that does not intersect") {
+    const GlobeRectangle crossing =
+        GlobeRectangle::fromDegrees(180.0, -10.0, -170.0, 10.0);
+    const GlobeRectangle other =
+        GlobeRectangle::fromDegrees(10.0, -10.0, 20.0, 10.0);
+    CHECK(!crossing.computeIntersection(other));
+    CHECK(!other.computeIntersection(crossing));
+  }
+
+  SUBCASE("rectangles that do not intersect") {
+    const GlobeRectangle a = GlobeRectangle::fromDegrees(0.0, 0.0, 10.0, 10.0);
+    const GlobeRectangle b = GlobeRectangle::fromDegrees(20.0, 0.0, 30.0, 10.0);
+    CHECK(!a.computeIntersection(b));
+  }
+}
