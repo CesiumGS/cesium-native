@@ -134,17 +134,16 @@ void copyShCoeff(
     const spz::GaussianCloud& gaussian,
     int degree,
     int coeffIndex) {
-  size_t base = 0;
-  size_t stride = 0;
-  if (degree == 1) {
-    stride = 9;
-  } else if (degree == 2) {
-    stride = 24;
-    base = 9;
-  } else if (degree == 3) {
-    stride = 45;
-    base = 24;
-  }
+  // Each splat stores the coefficients of every degree up to
+  // `gaussian.shDegree`, so the distance between splats depends on the file's
+  // SH degree, not on the degree being copied. A degree `d` has `2d + 1`
+  // coefficients, and all degrees up to `d` add up to `(d + 1)^2 - 1`, each
+  // made of 3 floats.
+  const size_t base = static_cast<size_t>(degree * degree - 1) * 3;
+  const size_t stride =
+      static_cast<size_t>(
+          (gaussian.shDegree + 1) * (gaussian.shDegree + 1) - 1) *
+      3;
 
   CesiumGltf::Accessor* pAccessor = findAccessor(
       readGltf,

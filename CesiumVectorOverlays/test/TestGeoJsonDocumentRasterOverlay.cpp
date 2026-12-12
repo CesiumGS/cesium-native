@@ -1,3 +1,6 @@
+#include <Cesium3DTilesSelection/RasterOverlayCollection.h>
+#include <Cesium3DTilesSelection/Tileset.h>
+#include <Cesium3DTilesSelection/TilesetExternals.h>
 #include <CesiumAsync/AsyncSystem.h>
 #include <CesiumGeospatial/BoundingRegionBuilder.h>
 #include <CesiumGeospatial/GeographicProjection.h>
@@ -18,11 +21,17 @@
 #include <doctest/doctest.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <random>
+#include <string>
+#include <vector>
 
+using namespace Cesium3DTilesSelection;
 using namespace CesiumAsync;
 using namespace CesiumGeospatial;
 using namespace CesiumUtility;
@@ -190,6 +199,61 @@ createDocumentWithMultiPoint(const std::vector<glm::dvec3>& coordinates) {
   GeoJsonMultiPoint multiPoint;
   multiPoint.coordinates = coordinates;
   return GeoJsonDocument(GeoJsonObject{std::move(multiPoint)}, {});
+}
+
+TilesetExternals createTilesetExternals(const AsyncSystem& asyncSystem) {
+  const std::string tilesetJson = R"({
+    "asset": { "version": "1.0" },
+    "geometricError": 100.0,
+    "root": {
+      "boundingVolume": {
+        "region": [-0.1, -0.1, 0.1, 0.1, 0.0, 100.0]
+      },
+      "geometricError": 100.0,
+      "refine": "REPLACE"
+    }
+  })";
+  std::vector<std::byte> tilesetJsonBytes(tilesetJson.size());
+  std::transform(
+      tilesetJson.begin(),
+      tilesetJson.end(),
+      tilesetJsonBytes.begin(),
+      [](char c) { return static_cast<std::byte>(c); });
+
+  std::map<std::string, std::shared_ptr<CesiumNativeTests::SimpleAssetRequest>>
+      requests;
+  requests["tileset.json"] = CesiumNativeTests::createSuccessfulRequest(
+      "GET",
+      "tileset.json",
+      {},
+      std::move(tilesetJsonBytes));
+
+  return TilesetExternals{
+      std::make_shared<CesiumNativeTests::SimpleAssetAccessor>(
+          std::move(requests)),
+      nullptr,
+      asyncSystem,
+      nullptr};
+}
+
+IntrusivePointer<GeoJsonDocumentRasterOverlay>
+createPointOverlay(const AsyncSystem& asyncSystem) {
+  IntrusivePointer<GeoJsonDocumentRasterOverlay> pOverlay;
+  pOverlay.emplace(
+      asyncSystem,
+      "overlay0",
+      std::make_shared<GeoJsonDocument>(
+          createDocumentWithPoint(glm::dvec3(0.0, 0.0, 0.0))),
+      GeoJsonDocumentRasterOverlayOptions{
+          VectorStyle{
+              LineStyle{
+                  ColorStyle{Color{255, 0, 0, 255}, ColorMode::Normal},
+                  2.0,
+                  LineWidthMode::Pixels},
+              PolygonStyle{std::nullopt, std::nullopt}},
+          Ellipsoid::WGS84,
+          0});
+  return pOverlay;
 }
 } // namespace
 
@@ -849,4 +913,67 @@ TEST_CASE("GeoJsonDocumentRasterOverlay can render a MultiPoint") {
 
   // The MultiPoint's fill color should appear in the rasterized tile.
   CHECK(imageHasPixelWithColor(image, 0, 255, 0, 255));
+}
+
+TEST_CASE("GeoJsonDocumentRasterOverlay can be re-added to a tileset after "
+          "being removed") {
+  AsyncSystem asyncSystem(
+      std::make_shared<CesiumNativeTests::SimpleTaskProcessor>());
+  TilesetExternals externals = createTilesetExternals(asyncSystem);
+  IntrusivePointer<GeoJsonDocumentRasterOverlay> pOverlay =
+      createPointOverlay(asyncSystem);
+
+  Tileset tileset(externals, "tileset.json");
+
+  tileset.getOverlays().add(pOverlay);
+  REQUIRE(tileset.getOverlays().getActivatedOverlays().size() == 1);
+  tileset.getOverlays()
+      .getActivatedOverlays()[0]
+      ->getReadyEvent()
+      .waitInMainThread();
+  CHECK(
+      tileset.getOverlays().getActivatedOverlays()[0]->getTileProvider() !=
+      nullptr);
+
+  tileset.getOverlays().remove(IntrusivePointer<RasterOverlay>(pOverlay));
+  CHECK(tileset.getOverlays().getActivatedOverlays().empty());
+
+  tileset.getOverlays().add(pOverlay);
+  REQUIRE(tileset.getOverlays().getActivatedOverlays().size() == 1);
+  tileset.getOverlays()
+      .getActivatedOverlays()[0]
+      ->getReadyEvent()
+      .waitInMainThread();
+  CHECK(
+      tileset.getOverlays().getActivatedOverlays()[0]->getTileProvider() !=
+      nullptr);
+}
+
+TEST_CASE(
+    "GeoJsonDocumentRasterOverlay can be shared across multiple tilesets") {
+  AsyncSystem asyncSystem(
+      std::make_shared<CesiumNativeTests::SimpleTaskProcessor>());
+  TilesetExternals externals = createTilesetExternals(asyncSystem);
+  IntrusivePointer<GeoJsonDocumentRasterOverlay> pOverlay =
+      createPointOverlay(asyncSystem);
+
+  Tileset tilesetA(externals, "tileset.json");
+  Tileset tilesetB(externals, "tileset.json");
+
+  tilesetA.getOverlays().add(pOverlay);
+  tilesetB.getOverlays().add(pOverlay);
+
+  REQUIRE(tilesetA.getOverlays().getActivatedOverlays().size() == 1);
+  REQUIRE(tilesetB.getOverlays().getActivatedOverlays().size() == 1);
+
+  const IntrusivePointer<ActivatedRasterOverlay>& pActivatedA =
+      tilesetA.getOverlays().getActivatedOverlays()[0];
+  const IntrusivePointer<ActivatedRasterOverlay>& pActivatedB =
+      tilesetB.getOverlays().getActivatedOverlays()[0];
+
+  pActivatedA->getReadyEvent().waitInMainThread();
+  pActivatedB->getReadyEvent().waitInMainThread();
+
+  CHECK(pActivatedA->getTileProvider() != nullptr);
+  CHECK(pActivatedB->getTileProvider() != nullptr);
 }
