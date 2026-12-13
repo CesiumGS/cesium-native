@@ -700,6 +700,17 @@ private:
 
   void setMightHaveLatentChildren(bool mightHaveLatentChildren) noexcept;
 
+  /**
+   * @brief Whether the current children were created from latent children.
+   *
+   * Set when @ref TilesetContentManager creates those children, and cleared
+   * once they are destroyed so the loader can create them again. Explicit
+   * children leave this false.
+   */
+  bool getLatentChildrenCreated() const noexcept;
+
+  void setLatentChildrenCreated(bool latentChildrenCreated) noexcept;
+
   // Position in bounding-volume hierarchy.
   Tile* _pParent;
   std::vector<Tile> _children;
@@ -720,6 +731,7 @@ private:
   TilesetContentLoader* _pLoader;
   TileLoadState _loadState;
   bool _mightHaveLatentChildren;
+  bool _latentChildrenCreated;
 
   // mapped raster overlay
   std::vector<RasterMappedTo3DTile> _rasterTiles;

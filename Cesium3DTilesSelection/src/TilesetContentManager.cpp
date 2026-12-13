@@ -1491,7 +1491,11 @@ void TilesetContentManager::createLatentChildrenIfNecessary(
     TileChildrenResult childrenResult =
         this->_pLoader->createTileChildren(tile, tilesetOptions.ellipsoid);
     if (childrenResult.state == TileLoadResultState::Success) {
+      const bool createdLatentChildren = !childrenResult.children.empty();
       tile.createChildTiles(std::move(childrenResult.children));
+      if (createdLatentChildren) {
+        tile.setLatentChildrenCreated(true);
+      }
     }
 
     bool mightStillHaveLatentChildren =
@@ -1503,11 +1507,44 @@ void TilesetContentManager::createLatentChildrenIfNecessary(
   }
 }
 
+namespace {
+
+// Same conditions as the assertions in clearChildrenRecursively: a descendant
+// that is still referenced, still holds content, or is a loadable tile that
+// has not returned to Unloaded cannot be destroyed.
+bool isLatentChildSubtreeIdle(const Tile& tile) {
+  for (const Tile& child : tile.getChildren()) {
+    if (child.getReferenceCount() != 0 || child.hasReferencingContent()) {
+      return false;
+    }
+    if (TileIdUtilities::isLoadable(child.getTileID()) &&
+        child.getState() != TileLoadState::Unloaded) {
+      return false;
+    }
+    if (!isLatentChildSubtreeIdle(child)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+} // namespace
+
 UnloadTileContentResult TilesetContentManager::unloadTileContent(Tile& tile) {
   // Don't unload tiles that can't be reloaded.
   if (!TileIdUtilities::isLoadable(tile.getTileID())) {
     return UnloadTileContentResult::Keep;
   }
+
+  // Latent children (implicit tiling, quantized-mesh) are not part of the
+  // cached byte count. Unload this tile the same way as any other tile,
+  // including the Unloading state while a child is upsampling. Destroy those
+  // children only once the subtree is idle.
+  const bool clearLatentChildren =
+      tile.getLatentChildrenCreated() && isLatentChildSubtreeIdle(tile);
+  const UnloadTileContentResult removeResult =
+      clearLatentChildren ? UnloadTileContentResult::RemoveAndClearChildren
+                          : UnloadTileContentResult::Remove;
 
   TileLoadState state = tile.getState();
   // Test if a glTF modifier is in progress.
@@ -1536,7 +1573,7 @@ UnloadTileContentResult TilesetContentManager::unloadTileContent(Tile& tile) {
     }
   }
   if (state == TileLoadState::Unloaded) {
-    return UnloadTileContentResult::Remove;
+    return removeResult;
   }
 
   if (state == TileLoadState::ContentLoading) {
@@ -1551,7 +1588,7 @@ UnloadTileContentResult TilesetContentManager::unloadTileContent(Tile& tile) {
     content.setContentKind(TileUnknownContent{});
     tile.setState(TileLoadState::Unloaded);
     tile.releaseReference("unloadTileContent: Empty");
-    return UnloadTileContentResult::Remove;
+    return removeResult;
   }
 
   // Detach raster tiles first so that the renderer's tile free
@@ -1612,7 +1649,7 @@ UnloadTileContentResult TilesetContentManager::unloadTileContent(Tile& tile) {
     content.setContentKind(TileUnknownContent{});
     tile.releaseReference("UnloadTileContent: Other");
   }
-  return UnloadTileContentResult::Remove;
+  return removeResult;
 }
 
 void TilesetContentManager::unloadAll() {
@@ -1893,7 +1930,15 @@ void TilesetContentManager::unloadCachedBytes(
   if (!tilesNeedingChildrenCleared.empty()) {
     for (Tile* pTileToClear : tilesNeedingChildrenCleared) {
       CESIUM_ASSERT(pTileToClear->getReferenceCount() == 0);
+      const bool restoreLatentChildren =
+          pTileToClear->getLatentChildrenCreated();
       this->clearChildrenRecursively(pTileToClear);
+      // Not done inside clearChildrenRecursively: external-content tiles from
+      // #1107 use that path too, and only latent children should come back.
+      if (restoreLatentChildren) {
+        pTileToClear->setMightHaveLatentChildren(true);
+        pTileToClear->setLatentChildrenCreated(false);
+      }
     }
   }
 }
