@@ -2800,8 +2800,7 @@ TEST_CASE("Unloading a tile clears idle latent children and recreates them") {
     // loadable, so ContentLoading makes the subtree not idle, but the parent
     // must still reach Unloading: upsample captures the parent model.
     Tile& child = tile.getChildren().front();
-    REQUIRE(
-        std::holds_alternative<UpsampledQuadtreeNode>(child.getTileID()));
+    REQUIRE(std::holds_alternative<UpsampledQuadtreeNode>(child.getTileID()));
 
     pManager->updateTileContent(tile, options);
     REQUIRE(tile.getState() == TileLoadState::Done);
