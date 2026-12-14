@@ -189,7 +189,8 @@ private:
 protected:
   /**
    * @brief Marks the given asset as a candidate for deletion.
-   * Should only be called by @ref SharedAsset. May be called from any thread.
+   * Should only be called by @ref CesiumUtility::SharedAsset. May be called
+   * from any thread.
    *
    * See @ref CesiumUtility::IDepotOwningAsset::markDeletionCandidate for which
    * side decrements the reference count. Protected so a test depot can wait

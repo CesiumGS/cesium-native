@@ -65,8 +65,7 @@ public:
   std::shared_ptr<DeletionGate> pGate;
   bool arm = false;
 
-  void
-  markDeletionCandidate(const TestAsset& asset, bool threadOwnsDepotLock)
+  void markDeletionCandidate(const TestAsset& asset, bool threadOwnsDepotLock)
       override {
     if (!threadOwnsDepotLock && this->arm) {
       this->arm = false;
@@ -414,9 +413,9 @@ TEST_CASE("SharedAssetDepot") {
   SUBCASE("does not free an asset while its releasing thread waits for the "
           "depot lock") {
     auto pGate = std::make_shared<DeletionGate>();
-    auto pRacing = new RacingDepot(
-        [](const JustAsyncSystemContext& factoryContext,
-           const std::string& assetKey) {
+    auto pRacing =
+        new RacingDepot([](const JustAsyncSystemContext& factoryContext,
+                           const std::string& assetKey) {
           IntrusivePointer<TestAsset> p = new TestAsset();
           p->someValue = assetKey;
           return factoryContext.asyncSystem.createResolvedFuture(
@@ -458,10 +457,10 @@ TEST_CASE("SharedAssetDepot") {
 
     {
       std::unique_lock<std::mutex> lock(pGate->mutex);
-      const bool arrived = pGate->cv.wait_for(
-          lock,
-          std::chrono::seconds(5),
-          [&]() { return pGate->arrived; });
+      const bool arrived =
+          pGate->cv.wait_for(lock, std::chrono::seconds(5), [&]() {
+            return pGate->arrived;
+          });
       REQUIRE(arrived);
     }
 
