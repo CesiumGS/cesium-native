@@ -31,11 +31,13 @@
 #include <CesiumUtility/ErrorList.h>
 #include <CesiumUtility/IntrusivePointer.h>
 #include <CesiumUtility/JsonValue.h>
+#include <CesiumUtility/Math.h>
 #include <CesiumVectorData/GeoJsonDocument.h>
 #include <CesiumVectorData/GeoJsonObject.h>
 #include <CesiumVectorData/GeoJsonObjectTypes.h>
 #include <CesiumVectorData/GltfConverter.h>
 
+#include <fmt/format.h>
 #include <glm/common.hpp>
 #include <glm/ext/matrix_double4x4.hpp>
 #include <glm/ext/vector_double3.hpp>
@@ -852,15 +854,7 @@ ConverterResult GltfConverter::convert(
   if (pSchema) {
     converter.recordFeatureProperties(pSchema);
   }
-  ConverterResult referenceModelsResult = createReferenceModels(
-      std::move(converter.model),
-      ellipsoid,
-      "geoJsonClass",
-      0);
-
-  return {
-      std::move(*referenceModelsResult.value),
-      std::move(referenceModelsResult.errors)};
+  return {std::move(converter.model), std::move(converter.errorList)};
 }
 
 ConvertSchemaResult GltfConverter::convertSchema(
@@ -869,15 +863,11 @@ ConvertSchemaResult GltfConverter::convertSchema(
   Schema& schema = pSchema.emplace();
   schema.id = "default";
   std::string classKey;
-#if 0
   if (maxarSchema.semantic.empty()) {
-#endif
   classKey = "geoJsonClass";
-#if 0
   } else {
     classKey = maxarSchema.semantic;
   }
-#endif
   Class geoJsonClass;
   geoJsonClass.name = classKey;
   for (auto propsIt = maxarSchema.properties.begin();
@@ -892,11 +882,43 @@ ConvertSchemaResult GltfConverter::convertSchema(
     } else if (propsIt->type == "Integer") {
       metaClass.componentType = ClassProperty::ComponentType::INT64;
     }
+    metaClass.semantic = propsIt->semantic;
+    if (propsIt->unit) {
+      metaClass.extras["unit"] = *propsIt->unit;
+    }
     geoJsonClass.properties[propsIt->id] = std::move(metaClass);
   }
   schema.classes[classKey] = std::move(geoJsonClass);
   return pSchema;
 }
+
+// Rotation property semantic names and the axes of their rotations.
+
+struct RotationDefinition {
+  std::string semantic;
+  glm::dvec3 axis;
+};
+
+// The order of this array is important: it's the order in which the rotations
+// should be applied after the transformation to ENU.
+std::vector<RotationDefinition> rotationDefinitions = {
+  {"MODEL_ROTATION_Z_CCW", {0.0, 0.0, 1.0}},
+  {"MODEL_ROTATION_Z_CW", {0.0, 0.0, -1.0}},
+  {"MODEL_ROTATION_Y_CCW", {0.0, 1.0, 0.0}},
+  {"MODEL_ROTATION_Y_CW", {0.0, -1.0, 0.0}},
+  {"MODEL_ROTATION_X_CCW", {1.0, 0.0, 0.0}},
+  {"MODEL_ROTATION_X_CW", {1.0, 0.0, 0.0}}
+};
+
+struct RotationProperty {
+  RotationProperty(std::string name_, glm::dvec3 axis_, bool radians_)
+      : name(std::move(name_)), axis(std::move(axis_)), radians(radians_) {
+  }
+  std::string name;
+  glm::dvec3 axis;
+  bool radians = false;
+  PropertyTablePropertyView<double> propertyView;
+};
 
 struct ModelRef {
   ModelRef(const glm::dvec3& position, int32_t index)
@@ -908,8 +930,8 @@ struct ModelRef {
 ConverterResult GltfConverter::createReferenceModels(
     CesiumGltf::Model&& model,
     const CesiumGeospatial::Ellipsoid& ellipsoid,
-    const std::string& classKey,
-    int32_t rootNodeIndex) {
+    int32_t rootNodeIndex,
+    std::optional<std::string> classKey) {
   auto* pMetadata = model.getExtension<ExtensionModelExtStructuralMetadata>();
   if (!pMetadata) {
     return {
@@ -924,28 +946,51 @@ ConverterResult GltfConverter::createReferenceModels(
         ErrorList::error("The model's metadata does not have a schema.")};
   }
   const std::unordered_map<std::string, Class>& classes = pSchema->classes;
-  auto classItr = classes.find(classKey);
-  if (classItr == classes.end()) {
-    return {
+  const Class* pFeatureClass = nullptr;
+  if (classKey) {
+    auto classItr = classes.find(*classKey);
+    if (classItr == classes.end()) {
+      return {
         std::move(model),
-        ErrorList::warning("The metadata schema does not contain class.")};
+        ErrorList::error(
+            fmt::format("The metadata schema does not contain class {}.", *classKey))};
+    }
+    pFeatureClass = &classItr->second;
+  } else {
+    if (classes.size() != 1) {
+      return {
+        std::move(model),
+        ErrorList::error(
+            fmt::format(
+                "The metadata schema has {} classes with no supplied class key.",
+                classes.size()))};
+    }
+    classKey = classes.begin()->first;
+    pFeatureClass = &classes.begin()->second;
   }
-  const Class& featureClass = classItr->second;
   const std::unordered_map<std::string, ClassProperty>& properties =
-      featureClass.properties;
-  auto classPropertyItr = properties.find("OWT_MDL");
-  if (classPropertyItr == properties.end()) {
+      pFeatureClass->properties;
+  std::string modelPropName;
+  const ClassProperty* pModelProp = nullptr;
+  for (const auto& property : properties) {
+    if (property.second.semantic && *property.second.semantic == "MODEL_URI") {
+      modelPropName = property.first;
+      pModelProp = &property.second;
+      break;
+    }
+  }
+  if (!pModelProp) {
     return {
         std::move(model),
         ErrorList::warning(
-            "The reference model property was not found in the schema.")};
+            "No reference model property was found in the schema.")};
   }
-  const ClassProperty& property = classPropertyItr->second;
-  if (property.type != "STRING") {
+  if (pModelProp->type != "STRING") {
     return {
         std::move(model),
         ErrorList::error("The reference model property is not a string.")};
   }
+
   auto propertyTableItr = std::find_if(
       pMetadata->propertyTables.begin(),
       pMetadata->propertyTables.end(),
@@ -956,9 +1001,33 @@ ConverterResult GltfConverter::createReferenceModels(
     return {std::move(model), ErrorList::warning("No class data was found.")};
   }
   PropertyTableView view(model, *propertyTableItr);
-  auto propertyView = view.getPropertyView<std::string_view>("OWT_MDL");
+  auto propertyView = view.getPropertyView<std::string_view>(modelPropName);
   if (propertyView.status() != PropertyTablePropertyViewStatus::Valid) {
     return {std::move(model), ErrorList::warning("No model data found.")};
+  }
+
+  std::vector<RotationProperty> rotationProperties;
+  for (const auto& semanticDef : rotationDefinitions) {
+    auto propertyItr = std::find_if(
+        properties.begin(),
+        properties.end(),
+        [&semanticDef](const auto& propertyPair) {
+          return semanticDef.semantic == propertyPair.second.semantic;
+        });
+    if (propertyItr != properties.end()) {
+      const ClassProperty& property = propertyItr->second;
+      bool radians = false;
+      if (auto unitItr = property.extras.find("unit"); unitItr != property.extras.end()) {
+        if (unitItr->second.isString()) {
+          radians = unitItr->second.getString() == "rad";
+        }
+      }
+      PropertyTablePropertyView<double> rotationPropView = view.getPropertyView<double>(propertyItr->first);
+      if (rotationPropView.status() == PropertyTablePropertyViewStatus::Valid) {
+        rotationProperties.emplace_back(propertyItr->first, semanticDef.axis, radians);
+        rotationProperties.back().propertyView = std::move(rotationPropView);
+      }
+    }
   }
   size_t fileIndex = model.files.size();
   size_t assetIndex = model.externalAssets.size();
@@ -976,7 +1045,7 @@ ConverterResult GltfConverter::createReferenceModels(
     }
   }
   std::vector<ModelRef> referencedModels;
-  // Assume that the complete transform contains a Y up to Z up rotation
+  // Assume that the complete transform contains a Z up to Y up rotation
   model.forEachPrimitiveInScene(
       0,
       [&](Model&,
@@ -1014,8 +1083,19 @@ ConverterResult GltfConverter::createReferenceModels(
           int64_t featureId =
               std::visit(FeatureIdFromAccessor{i}, featureIdView);
           if (position && featureId > 0 && modelMap.contains(featureId)) {
+            glm::dmat4x4 orientMat(1.0);
+            for (auto& rotProperty : rotationProperties) {
+              std::optional<double> optAngle = rotProperty.propertyView.get(featureId);
+              if (optAngle) {
+                double angle = *optAngle;
+                if (!rotProperty.radians) {
+                  angle = Math::degreesToRadians(angle);
+                }
+                orientMat = orientMat * glm::rotate(glm::dmat4x4(1.0), angle, rotProperty.axis);
+              }
+            }
             glm::dvec3 globalPos =
-                glm::dvec3(transform * glm::dvec4(*position, 1.0));
+                glm::dvec3(transform * orientMat * glm::dvec4(*position, 1.0));
             referencedModels.emplace_back(globalPos, modelMap[featureId]);
           }
         }
