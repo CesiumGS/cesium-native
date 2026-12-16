@@ -61,7 +61,8 @@ public:
    * Model's metadata, and instantiate them as glTF 2.1 external assets.
    * @param model a glTF Model.
    * @param ellipsoid The ellipsoid used by the model.
-   * @param rootNodeIndex The node in the model that will be the parent of models.
+   * @param rootNodeIndex The node in the model that will be the parent of
+   * models.
    * @param classKey The name of the metadata class containing reference model
    * data.
    */

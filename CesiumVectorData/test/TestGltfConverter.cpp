@@ -20,6 +20,7 @@
 #include <doctest/doctest.h>
 #include <glm/common.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <set>
 
@@ -190,7 +191,8 @@ TEST_CASE("Convert GeoJSON schema") {
 
 TEST_CASE("Create reference models") {
   std::filesystem::path dir(
-      std::filesystem::path(CesiumVectorData_TEST_DATA_DIR) / "tileset" / "ref_model_debug");
+      std::filesystem::path(CesiumVectorData_TEST_DATA_DIR) / "tileset" /
+      "ref_model_debug");
   CesiumTilesetJsonReader::ExtensionSchemaMaxarContentGeoJsonReader
       maxarSchemaReader;
   auto schemaReadResult =
@@ -216,5 +218,10 @@ TEST_CASE("Create reference models") {
       0,
       "UNKNOWN");
   REQUIRE(refModelResult.errors.errors.empty());
-  CHECK(refModelResult.value->externalAssets.size() == 72);
+  CHECK(refModelResult.value->externalAssets.size() == 1);
+  CHECK(
+      std::count_if(
+          refModelResult.value->nodes.begin(),
+          refModelResult.value->nodes.end(),
+          [](const Node& node) { return node.externalAsset != -1; }) == 72);
 }
