@@ -22,6 +22,7 @@
 #include <CesiumGltf/MeshPrimitive.h>
 #include <CesiumGltf/PropertyTable.h>
 #include <CesiumGltf/PropertyTableProperty.h>
+#include <CesiumGltf/PropertyTablePropertyView.h>
 #include <CesiumGltf/PropertyTableView.h>
 #include <CesiumGltf/Scene.h>
 #include <CesiumGltf/Schema.h>
@@ -42,6 +43,7 @@
 #include <glm/ext/matrix_double4x4.hpp>
 #include <glm/ext/vector_double3.hpp>
 #include <glm/ext/vector_float3.hpp>
+#include <glm/gtx/transform.hpp>
 #include <glm/matrix.hpp>
 #include <mapbox/earcut.hpp>
 
@@ -54,6 +56,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <variant>
@@ -883,7 +886,7 @@ ConvertSchemaResult GltfConverter::convertSchema(
       metaClass.componentType = ClassProperty::ComponentType::INT64;
     }
     metaClass.semantic = propsIt->semantic;
-    if (propsIt->unit) {
+    if (propsIt->unit.has_value()) {
       metaClass.extras["unit"] = *propsIt->unit;
     }
     geoJsonClass.properties[propsIt->id] = std::move(metaClass);
@@ -892,6 +895,7 @@ ConvertSchemaResult GltfConverter::convertSchema(
   return pSchema;
 }
 
+namespace {
 // Rotation property semantic names and the axes of their rotations.
 
 struct RotationDefinition {
@@ -929,6 +933,7 @@ struct ModelInGltf {
   int32_t fileIndex;
   int32_t externalAssetIndex;
 };
+} // namespace
 
 ConverterResult GltfConverter::createReferenceModels(
     CesiumGltf::Model&& model,
