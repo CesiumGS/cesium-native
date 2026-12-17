@@ -7,6 +7,7 @@
 - Fixed a crash that occurred when the same `GeoJsonDocumentRasterOverlay` was attached to a tileset multiple times.
 - `QuantizedMeshLoader` now rejects quantized-mesh tiles with out-of-range triangle or edge indices instead of reading and writing out of bounds. It also handles empty edges and guards against overflow in vertex and index counts.
 - Fixed a bug where, in SPZ files with spherical harmonics of degree 2 or 3, the lower-degree coefficients of every splat except the first were read from the wrong splat, resulting in noisy view-dependent colors.
+- Fixed a crash in `IntersectionTests::rayOBBParametric` with flat bounding boxes.
 
 ##### Deprecated :hourglass_flowing_sand:
 
@@ -44,7 +45,6 @@
 
 ##### Fixes :wrench:
 
-- Fixed a crash in `IntersectionTests::rayOBBParametric` with flat bounding boxes.
 - Fixed a crash in `TilesetJsonLoader` when a `.cmpt` tile failed to convert with only warnings and produced no glTF model. The tile now fails to load instead of dereferencing an empty `std::optional`.
 - Fixed `CesiumCurl::CurlAssetAccessor` ignoring `allowDirectoryCreation` on macOS, causing uploads to `file:` URLs in missing directories to fail.
 - `CesiumVectorOverlays::VectorTilesRasterOverlay` now builds its geographic projection from the overlay ellipsoid instead of a hardcoded WGS84 ellipsoid. A hardcoded ellipsoid can disagree with the one stored by the host, which creates an extra texture-coordinate set and can crash when this overlay is combined with another geographic overlay.
