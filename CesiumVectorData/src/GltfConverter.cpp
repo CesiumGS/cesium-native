@@ -41,9 +41,9 @@
 #include <fmt/format.h>
 #include <glm/common.hpp>
 #include <glm/ext/matrix_double4x4.hpp>
+#include <glm/ext/matrix_transform.hpp>
 #include <glm/ext/vector_double3.hpp>
 #include <glm/ext/vector_float3.hpp>
-#include <glm/gtx/transform.hpp>
 #include <glm/matrix.hpp>
 #include <mapbox/earcut.hpp>
 
@@ -535,7 +535,7 @@ struct GltfConverterImpl {
         continue;
       }
       const GeoJsonFeature& feature = pGeoJsonObject->get<GeoJsonFeature>();
-      if (feature.properties) {
+      if (feature.properties.has_value()) {
         for (auto propIt = feature.properties->begin();
              propIt != feature.properties->end();
              ++propIt) {
@@ -873,23 +873,21 @@ ConvertSchemaResult GltfConverter::convertSchema(
   }
   Class geoJsonClass;
   geoJsonClass.name = classKey;
-  for (auto propsIt = maxarSchema.properties.begin();
-       propsIt != maxarSchema.properties.end();
-       ++propsIt) {
+  for (const auto& prop : maxarSchema.properties) {
     ClassProperty metaClass;
-    metaClass.name = propsIt->id;
-    if (propsIt->type == "String") {
+    metaClass.name = prop.id;
+    if (prop.type == "String") {
       metaClass.type = ClassProperty::Type::STRING;
-    } else if (propsIt->type == "Float") {
+    } else if (prop.type == "Float") {
       metaClass.componentType = ClassProperty::ComponentType::FLOAT64;
-    } else if (propsIt->type == "Integer") {
+    } else if (prop.type == "Integer") {
       metaClass.componentType = ClassProperty::ComponentType::INT64;
     }
-    metaClass.semantic = propsIt->semantic;
-    if (propsIt->unit.has_value()) {
-      metaClass.extras["unit"] = *propsIt->unit;
+    metaClass.semantic = prop.semantic;
+    if (prop.unit.has_value()) {
+      metaClass.extras["unit"] = *prop.unit;
     }
-    geoJsonClass.properties[propsIt->id] = std::move(metaClass);
+    geoJsonClass.properties[prop.id] = std::move(metaClass);
   }
   schema.classes[classKey] = std::move(geoJsonClass);
   return pSchema;
