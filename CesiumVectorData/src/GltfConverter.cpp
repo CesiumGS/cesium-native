@@ -1079,13 +1079,13 @@ ConverterResult GltfConverter::createReferenceModels(
         }
         PositionAccessorType positionView =
             getPositionAccessorView(model, prim);
-        std::optional<int32_t> attribute =
-            pFeatureExtension->featureIds[0].attribute;
-        if (!attribute) {
+        if (!pFeatureExtension->featureIds[0].attribute.has_value()) {
           return;
         }
-        FeatureIdAccessorType featureIdView =
-            getFeatureIdAccessorView(model, prim, *attribute);
+        FeatureIdAccessorType featureIdView = getFeatureIdAccessorView(
+            model,
+            prim,
+            int32_t(*pFeatureExtension->featureIds[0].attribute));
         if (std::visit(StatusFromAccessor{}, positionView) !=
                 AccessorViewStatus::Valid ||
             std::visit(StatusFromAccessor{}, featureIdView) !=
