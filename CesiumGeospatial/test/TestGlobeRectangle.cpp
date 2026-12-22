@@ -258,7 +258,8 @@ TEST_CASE("GlobeRectangle::computeNormalizedCoordinates") {
 }
 
 TEST_CASE("GlobeRectangle::computeIntersection") {
-  SUBCASE("rectangle crossing the anti-meridian and one touching -180 degrees") {
+  SUBCASE(
+      "rectangle crossing the anti-meridian and one touching -180 degrees") {
     // The intersection is [-180, -175] degrees, but the west edge used to be
     // computed as +180 degrees, which made the result look empty.
     const GlobeRectangle crossing =
