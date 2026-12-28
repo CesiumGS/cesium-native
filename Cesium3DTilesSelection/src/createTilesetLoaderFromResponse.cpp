@@ -79,133 +79,127 @@ createTilesetLoaderFromResponse(
     const CesiumGeospatial::Ellipsoid& ellipsoid,
     bool allowLayerJson,
     const UnsupportedFormatMessageCallback& unsupportedFormatMessage) {
-  return asyncSystem.runInWorkerThread([=]() {
-    const CesiumAsync::IAssetResponse* pResponse =
-        pCompletedRequest->response();
-    const std::string& url = pCompletedRequest->url();
-    if (!pResponse) {
-      TilesetContentLoaderResult<TilesetContentLoader> result;
-      result.errors.emplaceError(
-          fmt::format("Did not receive a valid response for tileset {}", url));
-      return asyncSystem.createResolvedFuture(std::move(result));
-    }
+  const CesiumAsync::IAssetResponse* pResponse = pCompletedRequest->response();
+  const std::string& url = pCompletedRequest->url();
+  if (!pResponse) {
+    TilesetContentLoaderResult<TilesetContentLoader> result;
+    result.errors.emplaceError(
+        fmt::format("Did not receive a valid response for tileset {}", url));
+    return asyncSystem.createResolvedFuture(std::move(result));
+  }
 
-    uint16_t statusCode = pResponse->statusCode();
-    if (statusCode != 0 && (statusCode < 200 || statusCode >= 300)) {
-      TilesetContentLoaderResult<TilesetContentLoader> result;
-      result.errors.emplaceError(fmt::format(
-          "Received status code {} for tileset {}",
-          statusCode,
-          url));
-      result.statusCode = statusCode;
-      return asyncSystem.createResolvedFuture(std::move(result));
-    }
+  uint16_t statusCode = pResponse->statusCode();
+  if (statusCode != 0 && (statusCode < 200 || statusCode >= 300)) {
+    TilesetContentLoaderResult<TilesetContentLoader> result;
+    result.errors.emplaceError(
+        fmt::format("Received status code {} for tileset {}", statusCode, url));
+    result.statusCode = statusCode;
+    return asyncSystem.createResolvedFuture(std::move(result));
+  }
 
-    const std::span<const std::byte>& responseData = pResponse->data();
+  const std::span<const std::byte>& responseData = pResponse->data();
 
-    // Determine what format this is in to apply the correct reader and loader.
-    FileFormat::Type type = FileFormat::getBestFittingFormat(responseData);
+  // Determine what format this is in to apply the correct reader and loader.
+  FileFormat::Type type = FileFormat::getBestFittingFormat(responseData);
 
-    if (type == FileFormat::Type::GltfBinary) {
-      CesiumGltfReader::GltfReader gltfReader;
-      CesiumGltfReader::GltfReaderResult gltfResult = gltfReader.readGltf(
-          responseData,
-          contentOptions.toGltfReaderOptions());
-      return createTilesetGltfLoader(
-          std::move(gltfResult),
-          asyncSystem,
-          pAssetAccessor,
-          pLogger,
-          url,
-          pCompletedRequest->headers(),
-          ellipsoid);
-    }
+  if (type == FileFormat::Type::GltfBinary) {
+    CesiumGltfReader::GltfReader gltfReader;
+    CesiumGltfReader::GltfReaderResult gltfResult =
+        gltfReader.readGltf(responseData, contentOptions.toGltfReaderOptions());
+    return createTilesetGltfLoader(
+        std::move(gltfResult),
+        asyncSystem,
+        pAssetAccessor,
+        pLogger,
+        url,
+        pCompletedRequest->headers(),
+        ellipsoid);
+  }
 
-    // Fall back on JSON and find the best fitting type.
-    rapidjson::Document json;
-    json.Parse(
-        reinterpret_cast<const char*>(responseData.data()),
-        responseData.size());
-    if (json.HasParseError()) {
-      TilesetContentLoaderResult<TilesetContentLoader> result;
-      result.errors.emplaceError(fmt::format(
-          "Error when parsing tileset JSON, error code {} at byte offset {}",
-          json.GetParseError(),
-          json.GetErrorOffset()));
-      return asyncSystem.createResolvedFuture(std::move(result));
-    }
+  // Fall back on JSON and find the best fitting type.
+  rapidjson::Document json;
+  json.Parse(
+      reinterpret_cast<const char*>(responseData.data()),
+      responseData.size());
+  if (json.HasParseError()) {
+    TilesetContentLoaderResult<TilesetContentLoader> result;
+    result.errors.emplaceError(fmt::format(
+        "Error when parsing tileset JSON, error code {} at byte offset {}",
+        json.GetParseError(),
+        json.GetErrorOffset()));
+    return asyncSystem.createResolvedFuture(std::move(result));
+  }
 
-    type = FileFormat::getBestFittingFormat(json);
+  type = FileFormat::getBestFittingFormat(json);
 
-    if (type == FileFormat::Type::GltfJson) {
-      CesiumGltfReader::GltfReader gltfReader;
-      return gltfReader
-          .readGltfAndExternalData(
-              json,
-              asyncSystem,
-              pCompletedRequest->headers(),
-              pAssetAccessor,
-              url,
-              contentOptions.toGltfReaderOptions())
-          .thenInWorkerThread(
-              [asyncSystem,
+  if (type == FileFormat::Type::GltfJson) {
+    CesiumGltfReader::GltfReader gltfReader;
+    return gltfReader
+        .readGltfAndExternalData(
+            json,
+            asyncSystem,
+            pCompletedRequest->headers(),
+            pAssetAccessor,
+            url,
+            contentOptions.toGltfReaderOptions())
+        .thenInWorkerThread(
+            [asyncSystem,
+             pAssetAccessor,
+             pLogger,
+             url,
+             headers = pCompletedRequest->headers(),
+             ellipsoid](CesiumGltfReader::GltfReaderResult&& gltfResult) {
+              return createTilesetGltfLoader(
+                  std::move(gltfResult),
+                  asyncSystem,
+                  pAssetAccessor,
+                  pLogger,
+                  url,
+                  headers,
+                  ellipsoid);
+            });
+  }
+
+  if (type == FileFormat::Type::TilesetJson) {
+    return TilesetJsonLoader::createLoader(
+               asyncSystem,
                pAssetAccessor,
                pLogger,
                url,
-               headers = pCompletedRequest->headers(),
-               ellipsoid](CesiumGltfReader::GltfReaderResult&& gltfResult) {
-                return createTilesetGltfLoader(
-                    std::move(gltfResult),
-                    asyncSystem,
-                    pAssetAccessor,
-                    pLogger,
-                    url,
-                    headers,
-                    ellipsoid);
-              });
-    }
+               pCompletedRequest->headers(),
+               std::move(json),
+               ellipsoid)
+        .thenImmediately(
+            [](TilesetContentLoaderResult<TilesetJsonLoader>&& result) {
+              return TilesetContentLoaderResult<TilesetContentLoader>(
+                  std::move(result));
+            });
+  }
 
-    if (type == FileFormat::Type::TilesetJson) {
-      return TilesetJsonLoader::createLoader(
-                 asyncSystem,
-                 pAssetAccessor,
-                 pLogger,
-                 url,
-                 pCompletedRequest->headers(),
-                 std::move(json),
-                 ellipsoid)
-          .thenImmediately(
-              [](TilesetContentLoaderResult<TilesetJsonLoader>&& result) {
-                return TilesetContentLoaderResult<TilesetContentLoader>(
-                    std::move(result));
-              });
-    }
+  if (allowLayerJson && type == FileFormat::Type::LayerJson) {
+    const CesiumAsync::HttpHeaders& completedRequestHeaders =
+        pCompletedRequest->headers();
+    std::vector<CesiumAsync::IAssetAccessor::THeader> flatHeaders(
+        completedRequestHeaders.begin(),
+        completedRequestHeaders.end());
+    return LayerJsonTerrainLoader::createLoader(
+               asyncSystem,
+               pAssetAccessor,
+               contentOptions,
+               url,
+               flatHeaders,
+               json,
+               ellipsoid)
+        .thenImmediately(
+            [](TilesetContentLoaderResult<LayerJsonTerrainLoader>&& result) {
+              return TilesetContentLoaderResult<TilesetContentLoader>(
+                  std::move(result));
+            });
+  }
 
-    if (allowLayerJson && type == FileFormat::Type::LayerJson) {
-      const CesiumAsync::HttpHeaders& completedRequestHeaders =
-          pCompletedRequest->headers();
-      std::vector<CesiumAsync::IAssetAccessor::THeader> flatHeaders(
-          completedRequestHeaders.begin(),
-          completedRequestHeaders.end());
-      return LayerJsonTerrainLoader::createLoader(
-                 asyncSystem,
-                 pAssetAccessor,
-                 contentOptions,
-                 url,
-                 flatHeaders,
-                 json,
-                 ellipsoid)
-          .thenImmediately(
-              [](TilesetContentLoaderResult<LayerJsonTerrainLoader>&& result) {
-                return TilesetContentLoaderResult<TilesetContentLoader>(
-                    std::move(result));
-              });
-    }
-
-    TilesetContentLoaderResult<TilesetContentLoader> result;
-    result.errors.emplaceError(unsupportedFormatMessage(url, type));
-    return asyncSystem.createResolvedFuture(std::move(result));
-  });
+  TilesetContentLoaderResult<TilesetContentLoader> result;
+  result.errors.emplaceError(unsupportedFormatMessage(url, type));
+  return asyncSystem.createResolvedFuture(std::move(result));
 }
 
 } // namespace Cesium3DTilesSelection

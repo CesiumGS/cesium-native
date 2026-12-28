@@ -32,8 +32,8 @@ using UnsupportedFormatMessageCallback = std::function<
  * request, provided that the content is a supported 3D Tiles type. The loader
  * creation may result in additional requests, e.g., to fetch external data.
  *
- * This function will always run on a worker thread, due to the heavy work
- * necessary to parse the underlying tileset.
+ * This function is best run on a worker thread due to the heavy work necessary
+ * to parse the underlying tileset.
  *
  * @param asyncSystem The async system.
  * @param pAssetAccessor The asset accessor used for any subsequent requests.
