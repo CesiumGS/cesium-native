@@ -2082,6 +2082,52 @@ TEST_CASE("SPZ decoding works properly") {
     REQUIRE(opacityView.size() == 1);
     CHECK(opacityView[0] == 0.00784329232f);
   }
+
+  SUBCASE("Spherical harmonics of every degree are read for each splat") {
+    // Two splats with shDegree 3. Each splat stores 15 RGB coefficients
+    // (3 for degree 1, 5 for degree 2 and 7 for degree 3), and the quantized
+    // value of coefficient `j` of splat `i` for channel `c` is
+    // `2 + (i * 15 + j) * 8 + c`, so every coefficient is unique.
+    GltfReader reader;
+    GltfReaderResult result = reader.readGltf(readFile(
+        std::filesystem::path(CesiumGltfReader_TEST_DATA_DIR) / "SpzSplat" /
+        "sh-degree-3.glb"));
+    REQUIRE(result.model);
+    const Model& model = result.model.value();
+
+    REQUIRE(model.meshes.size() == 1);
+    REQUIRE(model.meshes[0].primitives.size() == 1);
+
+    const std::unordered_map<std::string, int32_t>& attributes =
+        model.meshes[0].primitives[0].attributes;
+
+    const int32_t coefficientsPerSplat = 15;
+    for (int32_t degree = 1; degree <= 3; ++degree) {
+      for (int32_t coeff = 0; coeff < 2 * degree + 1; ++coeff) {
+        const std::string name = fmt::format(
+            "KHR_gaussian_splatting:SH_DEGREE_{}_COEF_{}",
+            degree,
+            coeff);
+        CAPTURE(name);
+        REQUIRE(attributes.contains(name));
+        AccessorView<glm::vec3> view(model, attributes.at(name));
+        REQUIRE(view.status() == AccessorViewStatus::Valid);
+        REQUIRE(view.size() == 2);
+
+        const int32_t j = degree * degree - 1 + coeff;
+        for (int32_t i = 0; i < 2; ++i) {
+          CAPTURE(i);
+          const float quantized =
+              static_cast<float>(2 + (i * coefficientsPerSplat + j) * 8);
+          const glm::vec3 expected(
+              (quantized - 128.0f) / 128.0f,
+              (quantized + 1.0f - 128.0f) / 128.0f,
+              (quantized + 2.0f - 128.0f) / 128.0f);
+          CHECK(view[i] == expected);
+        }
+      }
+    }
+  }
 }
 
 TEST_CASE("Replaces an illegal Draco indices accessor componentType") {
