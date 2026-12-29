@@ -6,6 +6,7 @@
 #include <CesiumUtility/ErrorList.h>
 #include <CesiumUtility/Hash.h>
 #include <CesiumUtility/Result.h>
+#include <CesiumUtility/Uri.h>
 
 #include <fmt/format.h>
 
@@ -65,15 +66,16 @@ NetworkAssetDescriptor::loadBytesFromNetwork(
               -> Result<std::vector<std::byte>> {
             const CesiumAsync::IAssetResponse* pResponse = pRequest->response();
             if (!pResponse) {
-              return ErrorList::error(
-                  fmt::format("Request for {} failed.", pRequest->url()));
+              return ErrorList::error(fmt::format(
+                  "Request for {} failed.",
+                  CesiumUtility::Uri::redactCredentials(pRequest->url())));
             }
 
             uint16_t statusCode = pResponse->statusCode();
             if (statusCode != 0 && (statusCode < 200 || statusCode >= 300)) {
               return ErrorList::error(fmt::format(
                   "Request for {} failed with code {}",
-                  pRequest->url(),
+                  CesiumUtility::Uri::redactCredentials(pRequest->url()),
                   pResponse->statusCode()));
             }
 

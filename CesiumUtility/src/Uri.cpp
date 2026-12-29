@@ -253,6 +253,29 @@ std::string Uri::getQueryValue(const std::string& uri, const std::string& key) {
   return std::string(UriQuery(parsedUri).getValue(key).value_or(""));
 }
 
+std::string Uri::redactCredentials(const std::string& uri) {
+  Uri parsedUri(uri);
+  if (!parsedUri.isValid()) {
+    return uri;
+  }
+
+  UriQuery params(parsedUri);
+  bool redacted = false;
+  for (const char* key : {"access_token", "key"}) {
+    if (params.hasValue(key)) {
+      params.setValue(key, "REDACTED");
+      redacted = true;
+    }
+  }
+
+  if (!redacted) {
+    return uri;
+  }
+
+  parsedUri.setQuery(params.toQueryString());
+  return std::string(parsedUri.toString());
+}
+
 // NOLINTEND(bugprone-unchecked-optional-access)
 
 std::string Uri::substituteTemplateParameters(

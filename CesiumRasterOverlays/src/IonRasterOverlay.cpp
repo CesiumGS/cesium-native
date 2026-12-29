@@ -412,7 +412,7 @@ IonRasterOverlay::getEndpointCache() {
                         new ExternalAssetEndpoint(std::move(endpoint)),
                         ErrorList::error(fmt::format(
                             "Request for {} failed.",
-                            pRequest->url())));
+                            Uri::redactCredentials(pRequest->url()))));
                   }
 
                   uint16_t statusCode = pResponse->statusCode();
@@ -423,7 +423,7 @@ IonRasterOverlay::getEndpointCache() {
                         new ExternalAssetEndpoint(std::move(endpoint)),
                         ErrorList::error(fmt::format(
                             "Request for {} failed with code {}",
-                            pRequest->url(),
+                            Uri::redactCredentials(pRequest->url()),
                             pResponse->statusCode())));
                   }
 

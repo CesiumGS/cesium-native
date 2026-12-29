@@ -305,3 +305,28 @@ TEST_CASE("Uri::ensureTrailingSlash") {
   uri.ensureTrailingSlash();
   CHECK_EQ(uri.toString(), "http://www.example.com/");
 }
+
+TEST_CASE("Uri::redactCredentials") {
+  SUBCASE("redacts access_token") {
+    CHECK(
+        Uri::redactCredentials("https://api.cesium.com/v1/assets/1/"
+                               "endpoint?access_token=secret") ==
+        "https://api.cesium.com/v1/assets/1/endpoint?access_token=REDACTED");
+  }
+
+  SUBCASE("redacts key and keeps other parameters") {
+    CHECK(
+        Uri::redactCredentials(
+            "https://example.com/tiles?v=1&key=secret&format=png") ==
+        "https://example.com/tiles?v=1&key=REDACTED&format=png");
+  }
+
+  SUBCASE("leaves URIs without credentials unchanged") {
+    CHECK(
+        Uri::redactCredentials("https://example.com/a%20b?foo=bar") ==
+        "https://example.com/a%20b?foo=bar");
+    CHECK(
+        Uri::redactCredentials("file:///tmp/tileset.json") ==
+        "file:///tmp/tileset.json");
+  }
+}

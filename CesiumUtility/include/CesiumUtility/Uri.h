@@ -204,6 +204,19 @@ public:
   getQueryValue(const std::string& uri, const std::string& key);
 
   /**
+   * @brief Replaces the values of query parameters that commonly hold
+   * credentials, such as `access_token` and `key`, with `REDACTED`.
+   *
+   * Use this before including a URI in a log or error message so that
+   * secrets such as Cesium ion access tokens are not leaked.
+   *
+   * @param uri The URI to redact.
+   * @returns The URI with credential values redacted. If the URI is invalid or
+   * has no such parameters, it is returned unchanged.
+   */
+  static std::string redactCredentials(const std::string& uri);
+
+  /**
    * @brief A callback to fill-in a placeholder value in a URL.
    *
    * @param placeholder The text of the placeholder. For example, if the
