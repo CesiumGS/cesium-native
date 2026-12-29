@@ -8,6 +8,7 @@
 
 ##### Fixes :wrench:
 
+- Fixed unbounded memory growth while viewing quantized-mesh terrain (`layer.json`) and implicit tilesets. Child tiles created lazily are now destroyed when the parent is unloaded, and created again the next time that parent is visited.
 - Fixed a crash that occurred when the same `GeoJsonDocumentRasterOverlay` was attached to a tileset multiple times.
 - `QuantizedMeshLoader` now rejects quantized-mesh tiles with out-of-range triangle or edge indices instead of reading and writing out of bounds. It also handles empty edges and guards against overflow in vertex and index counts.
 - Fixed a bug where `TilesetContentOptions` were not passed to tilesets loaded through Cesium ion.

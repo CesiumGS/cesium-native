@@ -102,6 +102,7 @@ Tile::Tile(
       _pLoader{pLoader},
       _loadState{loadState},
       _mightHaveLatentChildren{true},
+      _latentChildrenCreated{false},
       _rasterTiles(),
       _referenceCount(0) {
   if (this->hasReferencingContent()) {
@@ -125,6 +126,7 @@ Tile::Tile(Tile&& rhs) noexcept
       _pLoader{rhs._pLoader},
       _loadState{rhs._loadState},
       _mightHaveLatentChildren{rhs._mightHaveLatentChildren},
+      _latentChildrenCreated{rhs._latentChildrenCreated},
       _rasterTiles(std::move(rhs._rasterTiles)),
       _referenceCount(0),
       _group(rhs._group) {
@@ -337,6 +339,14 @@ bool Tile::getMightHaveLatentChildren() const noexcept {
 
 void Tile::setMightHaveLatentChildren(bool mightHaveLatentChildren) noexcept {
   this->_mightHaveLatentChildren = mightHaveLatentChildren;
+}
+
+bool Tile::getLatentChildrenCreated() const noexcept {
+  return this->_latentChildrenCreated;
+}
+
+void Tile::setLatentChildrenCreated(bool latentChildrenCreated) noexcept {
+  this->_latentChildrenCreated = latentChildrenCreated;
 }
 
 void Tile::clearChildren() noexcept {

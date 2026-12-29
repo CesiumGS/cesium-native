@@ -16,6 +16,10 @@ public:
   static void setTileContent(
       Cesium3DTilesSelection::Tile& tile,
       Cesium3DTilesSelection::TileContent&& content);
+
+  static bool getMightHaveLatentChildren(const Tile& tile) {
+    return tile.getMightHaveLatentChildren();
+  }
 };
 
 } // namespace Cesium3DTilesSelection
