@@ -1,0 +1,1013 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29105830000002,
+          37.95668979999999
+        ]
+      },
+      "properties": {
+        "ROT_CCW_X": 0.0,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29105725601045,
+          37.95673484473698
+        ]
+      },
+      "properties": {
+        "ROT_CCW_X": 0.08726646259971647,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29105621201853,
+          37.956779889473594
+        ]
+      },
+      "properties": {
+        "ROT_CCW_X": 0.17453292519943295,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29105516802431,
+          37.95682493420984
+        ]
+      },
+      "properties": {
+        "ROT_CCW_X": 0.2617993877991494,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29105412402775,
+          37.95686997894572
+        ]
+      },
+      "properties": {
+        "ROT_CCW_X": 0.3490658503988659,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29105308002886,
+          37.95691502368121
+        ]
+      },
+      "properties": {
+        "ROT_CCW_X": 0.4363323129985824,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29105203602764,
+          37.95696006841634
+        ]
+      },
+      "properties": {
+        "ROT_CCW_X": 0.5235987755982988,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29105099202411,
+          37.957005113151105
+        ]
+      },
+      "properties": {
+        "ROT_CCW_X": 0.6108652381980153,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29100140949784,
+          37.956688973377574
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Y": 0.0,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29100036547356,
+          37.956734018113224
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Y": 0.08726646259971647,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29099932144692,
+          37.95677906284852
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Y": 0.17453292519943295,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.290998277418,
+          37.956824107583415
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Y": 0.2617993877991494,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29099723338672,
+          37.95686915231796
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Y": 0.3490658503988659,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29099618935311,
+          37.95691419705213
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Y": 0.4363323129985824,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29099514531718,
+          37.95695924178593
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Y": 0.5235987755982988,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29099410127894,
+          37.957004286519364
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Y": 0.6108652381980153,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.290944518998,
+          37.95668814672765
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Z": 0.0,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.290943474939,
+          37.95673319146198
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Z": 0.08726646259971647,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29094243087768,
+          37.95677823619592
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Z": 0.17453292519943295,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29094138681401,
+          37.95682328092951
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Z": 0.2617993877991494,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29094034274802,
+          37.95686832566272
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Z": 0.3490658503988659,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29093929867972,
+          37.95691337039556
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Z": 0.4363323129985824,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29093825460906,
+          37.956958415128014
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Z": 0.5235987755982988,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29093721053611,
+          37.957003459860125
+        ]
+      },
+      "properties": {
+        "ROT_CCW_Z": 0.6108652381980153,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29088762850049,
+          37.956687320050236
+        ]
+      },
+      "properties": {
+        "ROT_CW_X": 0.0,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29088658440678,
+          37.95673236478323
+        ]
+      },
+      "properties": {
+        "ROT_CW_X": 0.08726646259971647,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29088554031073,
+          37.95677740951585
+        ]
+      },
+      "properties": {
+        "ROT_CW_X": 0.17453292519943295,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29088449621236,
+          37.9568224542481
+        ]
+      },
+      "properties": {
+        "ROT_CW_X": 0.2617993877991494,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29088345211164,
+          37.95686749897998
+        ]
+      },
+      "properties": {
+        "ROT_CW_X": 0.3490658503988659,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29088240800861,
+          37.95691254371149
+        ]
+      },
+      "properties": {
+        "ROT_CW_X": 0.4363323129985824,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29088136390328,
+          37.95695758844262
+        ]
+      },
+      "properties": {
+        "ROT_CW_X": 0.5235987755982988,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29088031979559,
+          37.95700263317339
+        ]
+      },
+      "properties": {
+        "ROT_CW_X": 0.6108652381980153,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29083073800528,
+          37.95668649334533
+        ]
+      },
+      "properties": {
+        "ROT_CW_Y": 0.0,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29082969387686,
+          37.956731538076994
+        ]
+      },
+      "properties": {
+        "ROT_CW_Y": 0.08726646259971647,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.2908286497461,
+          37.95677658280828
+        ]
+      },
+      "properties": {
+        "ROT_CW_Y": 0.17453292519943295,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29082760561303,
+          37.95682162753919
+        ]
+      },
+      "properties": {
+        "ROT_CW_Y": 0.2617993877991494,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29082656147762,
+          37.95686667226974
+        ]
+      },
+      "properties": {
+        "ROT_CW_Y": 0.3490658503988659,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29082551733988,
+          37.95691171699992
+        ]
+      },
+      "properties": {
+        "ROT_CW_Y": 0.4363323129985824,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.2908244731998,
+          37.956956761729714
+        ]
+      },
+      "properties": {
+        "ROT_CW_Y": 0.5235987755982988,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.2908234290574,
+          37.95700180645916
+        ]
+      },
+      "properties": {
+        "ROT_CW_Y": 0.6108652381980153,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29077384751243,
+          37.956685666612934
+        ]
+      },
+      "properties": {
+        "ROT_CW_Z": 0.0,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.2907728033493,
+          37.95673071134325
+        ]
+      },
+      "properties": {
+        "ROT_CW_Z": 0.08726646259971647,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29077175918383,
+          37.95677575607321
+        ]
+      },
+      "properties": {
+        "ROT_CW_Z": 0.17453292519943295,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29077071501602,
+          37.956820800802795
+        ]
+      },
+      "properties": {
+        "ROT_CW_Z": 0.2617993877991494,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.2907696708459,
+          37.95686584553201
+        ]
+      },
+      "properties": {
+        "ROT_CW_Z": 0.3490658503988659,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29076862667344,
+          37.95691089026085
+        ]
+      },
+      "properties": {
+        "ROT_CW_Z": 0.4363323129985824,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29076758249866,
+          37.95695593498932
+        ]
+      },
+      "properties": {
+        "ROT_CW_Z": 0.5235987755982988,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29076653832153,
+          37.957000979717435
+        ]
+      },
+      "properties": {
+        "ROT_CW_Z": 0.6108652381980153,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.2907169570219,
+          37.95668483985303
+        ]
+      },
+      "properties": {
+        "SCALE_X": 0.0,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29071591282404,
+          37.95672988458203
+        ]
+      },
+      "properties": {
+        "SCALE_X": 0.14285714285714285,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29071486862387,
+          37.95677492931066
+        ]
+      },
+      "properties": {
+        "SCALE_X": 0.2857142857142857,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29071382442136,
+          37.9568199740389
+        ]
+      },
+      "properties": {
+        "SCALE_X": 0.42857142857142855,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29071278021651,
+          37.956865018766784
+        ]
+      },
+      "properties": {
+        "SCALE_X": 0.5714285714285714,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29071173600933,
+          37.956910063494306
+        ]
+      },
+      "properties": {
+        "SCALE_X": 0.7142857142857143,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29071069179984,
+          37.956955108221436
+        ]
+      },
+      "properties": {
+        "SCALE_X": 0.8571428571428571,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29070964758802,
+          37.95700015294821
+        ]
+      },
+      "properties": {
+        "SCALE_X": 1.0,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29066006653369,
+          37.95668401306564
+        ]
+      },
+      "properties": {
+        "SCALE_Y": 0.0,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29065902230113,
+          37.95672905779331
+        ]
+      },
+      "properties": {
+        "SCALE_Y": 0.14285714285714285,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29065797806622,
+          37.95677410252059
+        ]
+      },
+      "properties": {
+        "SCALE_Y": 0.2857142857142857,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29065693382901,
+          37.956819147247515
+        ]
+      },
+      "properties": {
+        "SCALE_Y": 0.42857142857142855,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29065588958944,
+          37.95686419197406
+        ]
+      },
+      "properties": {
+        "SCALE_Y": 0.5714285714285714,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29065484534758,
+          37.95690923670025
+        ]
+      },
+      "properties": {
+        "SCALE_Y": 0.7142857142857143,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29065380110336,
+          37.95695428142605
+        ]
+      },
+      "properties": {
+        "SCALE_Y": 0.8571428571428571,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29065275685683,
+          37.9569993261515
+        ]
+      },
+      "properties": {
+        "SCALE_Y": 1.0,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29060317604782,
+          37.956683186250764
+        ]
+      },
+      "properties": {
+        "SCALE_Z": 0.0,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29060213178053,
+          37.95672823097709
+        ]
+      },
+      "properties": {
+        "SCALE_Z": 0.14285714285714285,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29060108751092,
+          37.95677327570305
+        ]
+      },
+      "properties": {
+        "SCALE_Z": 0.2857142857142857,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.290600043239,
+          37.95681832042863
+        ]
+      },
+      "properties": {
+        "SCALE_Z": 0.42857142857142855,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29059899896473,
+          37.95686336515385
+        ]
+      },
+      "properties": {
+        "SCALE_Z": 0.5714285714285714,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29059795468812,
+          37.95690840987871
+        ]
+      },
+      "properties": {
+        "SCALE_Z": 0.7142857142857143,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.2905969104092,
+          37.95695345460318
+        ]
+      },
+      "properties": {
+        "SCALE_Z": 0.8571428571428571,
+        "model": "models/axis.glb"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.29059586612796,
+          37.95699849932729
+        ]
+      },
+      "properties": {
+        "SCALE_Z": 1.0,
+        "model": "models/axis.glb"
+      }
+    }
+  ]
+}

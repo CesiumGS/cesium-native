@@ -10,6 +10,8 @@
 
 #include <rapidjson/document.h>
 
+#include <optional>
+
 namespace CesiumVectorData {
 
 /**
@@ -53,5 +55,21 @@ public:
    */
   static ConvertSchemaResult convertSchema(
       const CesiumTilesetJson::ExtensionSchemaMaxarContentGeoJson& maxarSchema);
+
+  /**
+   * @brief Look for metadata specifying glTF models and their positions in a
+   * Model's metadata, and instantiate them as glTF 2.1 external assets.
+   * @param model a glTF Model.
+   * @param ellipsoid The ellipsoid used by the model.
+   * @param rootNodeIndex The node in the model that will be the parent of
+   * models.
+   * @param classKey The name of the metadata class containing reference model
+   * data.
+   */
+  static ConverterResult createReferenceModels(
+      CesiumGltf::Model&& model,
+      const CesiumGeospatial::Ellipsoid& ellipsoid,
+      int32_t rootNodeIndex,
+      std::optional<std::string> classKey = std::nullopt);
 };
 } // namespace CesiumVectorData

@@ -20,6 +20,7 @@
 #include <doctest/doctest.h>
 #include <glm/common.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <set>
 
@@ -186,4 +187,41 @@ TEST_CASE("Convert GeoJSON schema") {
         propertiesIt->second.componentType ==
         ClassProperty::ComponentType::INT64);
   }
+}
+
+TEST_CASE("Create reference models") {
+  std::filesystem::path dir(
+      std::filesystem::path(CesiumVectorData_TEST_DATA_DIR) / "tileset" /
+      "ref_model_debug");
+  CesiumTilesetJsonReader::ExtensionSchemaMaxarContentGeoJsonReader
+      maxarSchemaReader;
+  auto schemaReadResult =
+      maxarSchemaReader.readFromJson(readFile(dir / "schema.json"));
+  REQUIRE(schemaReadResult.value);
+  REQUIRE(schemaReadResult.errors.empty());
+  CesiumVectorData::ConvertSchemaResult schemaResult =
+      CesiumVectorData::GltfConverter::convertSchema(*schemaReadResult.value);
+  REQUIRE(schemaResult.pValue);
+  IntrusivePointer<Schema> pSchema = schemaResult.pValue;
+  REQUIRE(pSchema->classes.contains("UNKNOWN"));
+  Result<GeoJsonDocument> geoJsonSource =
+      GeoJsonDocument::fromGeoJson(readFile(dir / "debug.geojson"));
+  REQUIRE(geoJsonSource.value);
+  ConverterResult converterResult =
+      GltfConverter::convert(*geoJsonSource.value, Ellipsoid::WGS84, pSchema);
+  REQUIRE(converterResult.value);
+  REQUIRE(converterResult.errors.errors.empty());
+  REQUIRE(converterResult.errors.warnings.empty());
+  ConverterResult refModelResult = GltfConverter::createReferenceModels(
+      std::move(*converterResult.value),
+      Ellipsoid::WGS84,
+      0,
+      "UNKNOWN");
+  REQUIRE(refModelResult.errors.errors.empty());
+  CHECK(refModelResult.value->externalAssets.size() == 1);
+  CHECK(
+      std::count_if(
+          refModelResult.value->nodes.begin(),
+          refModelResult.value->nodes.end(),
+          [](const Node& node) { return node.externalAsset != -1; }) == 72);
 }

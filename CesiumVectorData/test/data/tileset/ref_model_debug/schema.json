@@ -1,0 +1,85 @@
+{
+  "name": "Debug schema",
+  "semantic": "UNKNOWN",
+  "geometry": {
+    "type": "Point",
+    "dimensions": 3
+  },
+  "properties": [
+    {
+      "id": "model",
+      "type": "String",
+      "description": "Uri to model",
+      "semantic": "MODEL_URI"
+    },
+    {
+      "id": "ROT_CCW_X",
+      "type": "Float",
+      "description": "Counter-clockwise rotation around local ENU X-axis in degrees",
+      "semantic": "MODEL_ROTATION_X_CCW",
+      "default": 0.0,
+      "unit": "rad"
+    },
+    {
+      "id": "ROT_CCW_Y",
+      "type": "Float",
+      "description": "Counter-clockwise rotation around local ENU Y-axis in degrees",
+      "semantic": "MODEL_ROTATION_Y_CCW",
+      "default": 0.0,
+      "unit": "rad"
+    },
+    {
+      "id": "ROT_CCW_Z",
+      "type": "Float",
+      "description": "Counter-clockwise rotation around local ENU Z-axis in degrees",
+      "semantic": "MODEL_ROTATION_Z_CCW",
+      "default": 0.0,
+      "unit": "rad"
+    },
+    {
+      "id": "ROT_CW_X",
+      "type": "Float",
+      "description": "Clockwise rotation around local ENU X-axis in degrees",
+      "semantic": "MODEL_ROTATION_X_CW",
+      "default": 0.0,
+      "unit": "rad"
+    },
+    {
+      "id": "ROT_CW_Y",
+      "type": "Float",
+      "description": "Clockwise rotation around local ENU y-axis in degrees",
+      "semantic": "MODEL_ROTATION_Y_CW",
+      "default": 0.0,
+      "unit": "rad"
+    },
+    {
+      "id": "ROT_CW_Z",
+      "type": "Float",
+      "description": "Clockwise rotation around local ENU z-axis in degrees",
+      "semantic": "MODEL_ROTATION_Z_CW",
+      "default": 0.0,
+      "unit": "rad"
+    },
+    {
+      "id": "SCALE_X",
+      "type": "Float",
+      "description": "Scale factor along local ENU x-axis direction",
+      "semantic": "MODEL_SCALE_X",
+      "default": 1.0
+    },
+    {
+      "id": "SCALE_Y",
+      "type": "Float",
+      "description": "Scale factor along local ENU y-axis direction",
+      "semantic": "MODEL_SCALE_Y",
+      "default": 1.0
+    },
+    {
+      "id": "SCALE_Z",
+      "type": "Float",
+      "description": "Scale factor along local ENU z-axis direction",
+      "semantic": "MODEL_SCALE_Z",
+      "default": 1.0
+    }
+  ]
+}
