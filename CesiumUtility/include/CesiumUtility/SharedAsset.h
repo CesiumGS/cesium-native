@@ -135,11 +135,36 @@ private:
 
   void releaseReference(bool threadOwnsDepotLock) const noexcept {
     CESIUM_ASSERT(this->_referenceCount > 0);
+    IDepotOwningAsset<T>* pDepot = this->_pDepot;
+    if (pDepot && !threadOwnsDepotLock) {
+      // Only the drop to zero goes through the depot. Doing that for every
+      // release deadlocks: IntrusivePointer temporaries are destroyed while
+      // the caller already holds the depot lock (toResultUnderLock), and the
+      // mutex is not recursive.
+      //
+      // The last reference must not be published as zero until the depot lock
+      // is held, or another thread can delete the asset while this thread is
+      // still waiting for the lock.
+      // See https://github.com/CesiumGS/cesium-native/issues/1502
+      std::int32_t previous = this->_referenceCount.load();
+      while (true) {
+        if (previous == 1) {
+          pDepot->markDeletionCandidate(*static_cast<const T*>(this), false);
+          return;
+        }
+        if (this->_referenceCount.compare_exchange_weak(
+                previous,
+                previous - 1)) {
+          return;
+        }
+      }
+    }
+
     const int32_t references = --this->_referenceCount;
     if (references == 0) {
-      IDepotOwningAsset<T>* pDepot = this->_pDepot;
       if (pDepot) {
-        // Let the depot manage this object's lifetime.
+        // Let the depot manage this object's lifetime. The caller already
+        // holds the depot lock.
         pDepot->markDeletionCandidate(
             *static_cast<const T*>(this),
             threadOwnsDepotLock);

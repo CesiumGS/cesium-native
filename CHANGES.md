@@ -8,6 +8,7 @@
 
 ##### Fixes :wrench:
 
+- Fixed a use-after-free in `SharedAssetDepot` when one thread released the last reference to an asset while another thread retrieved and dropped that same asset. This could crash while loading a tileset that has a raster overlay.
 - Fixed a crash that occurred when the same `GeoJsonDocumentRasterOverlay` was attached to a tileset multiple times.
 - `QuantizedMeshLoader` now rejects quantized-mesh tiles with out-of-range triangle or edge indices instead of reading and writing out of bounds. It also handles empty edges and guards against overflow in vertex and index counts.
 - Fixed a bug where `TilesetContentOptions` were not passed to tilesets loaded through Cesium ion.
