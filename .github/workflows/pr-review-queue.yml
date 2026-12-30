@@ -1,6 +1,6 @@
 name: PR Review Queue
 on:
-  # TEMPORARY: dry-run test from the feature branch. Remove before merging.
+  # TEMPORARY: test from the feature branch (writes to the project). Remove before merging.
   push:
     branches: [pr-review-queue-action]
   schedule:
@@ -48,7 +48,7 @@ jobs:
         env:
           # Needs write access to the CesiumGS Native Runtimes project; see tools/pr-review-queue/README.md.
           GH_TOKEN: ${{ secrets.PR_REVIEW_QUEUE_TOKEN }}
-          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+          APPLY: ${{ github.event_name == 'schedule' || github.event_name == 'push' || inputs.apply }}
         run: |
           args=(--team native)
           if [ "$APPLY" = "true" ]; then args+=(--apply); fi
