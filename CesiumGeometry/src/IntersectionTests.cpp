@@ -242,10 +242,25 @@ std::optional<double> IntersectionTests::rayOBBParametric(
   // is fine!
   const glm::dmat3& halfAxes = obb.getHalfAxes();
   glm::dvec3 halfLengths = obb.getLengths() * 0.5;
-  glm::dmat3 rotationOnly(
-      halfAxes[0] / halfLengths.x,
-      halfAxes[1] / halfLengths.y,
-      halfAxes[2] / halfLengths.z);
+  glm::dmat3 rotationOnly(1.0);
+  int degenerateAxis = -1;
+  for (glm::length_t i = 0; i < 3; ++i) {
+    const double length = halfLengths[i];
+    if (length > 0.0 && std::isfinite(length)) {
+      rotationOnly[i] = halfAxes[i] / length;
+    } else if (degenerateAxis < 0) {
+      degenerateAxis = int(i);
+    } else {
+      // More than one degenerate axis: the orientation cannot be recovered.
+      return std::nullopt;
+    }
+  }
+  if (degenerateAxis >= 0) {
+    // A single flat axis: reconstruct it from the other two (right-handed).
+    const glm::length_t a = glm::length_t(degenerateAxis);
+    rotationOnly[a] =
+        glm::cross(rotationOnly[(a + 1) % 3], rotationOnly[(a + 2) % 3]);
+  }
   glm::dmat3 inverseRotation = glm::transpose(rotationOnly);
 
   // Find the equivalent ray in the coordinate system where the OBB is not

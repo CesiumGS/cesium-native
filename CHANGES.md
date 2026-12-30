@@ -4,10 +4,21 @@
 
 ##### Fixes :wrench:
 
+- Fixed a bug in `GlobeRectangle::computeIntersection` that incorrectly returned `std::nullopt` when intersecting a rectangle that crosses the anti-meridian with a rectangle whose west edge is at -180 degrees.
+
+### v0.68.0 - 2027-01-04
+
+##### Additions :tada:
+
+- Added support for loading 3D Tiles 2.0 tilesets from Cesium ion.
+
+##### Fixes :wrench:
+
 - Fixed a crash that occurred when the same `GeoJsonDocumentRasterOverlay` was attached to a tileset multiple times.
 - `QuantizedMeshLoader` now rejects quantized-mesh tiles with out-of-range triangle or edge indices instead of reading and writing out of bounds. It also handles empty edges and guards against overflow in vertex and index counts.
+- Fixed a bug where `TilesetContentOptions` were not passed to tilesets loaded through Cesium ion.
 - Fixed a bug where, in SPZ files with spherical harmonics of degree 2 or 3, the lower-degree coefficients of every splat except the first were read from the wrong splat, resulting in noisy view-dependent colors.
-- Fixed a bug in `GlobeRectangle::computeIntersection` that incorrectly returned `std::nullopt` when intersecting a rectangle that crosses the anti-meridian with a rectangle whose west edge is at -180 degrees.
+- Fixed a crash in `IntersectionTests::rayOBBParametric` with flat bounding boxes.
 
 ##### Deprecated :hourglass_flowing_sand:
 
