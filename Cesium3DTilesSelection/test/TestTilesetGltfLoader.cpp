@@ -562,4 +562,23 @@ TEST_CASE("Test TilesetGltfLoader") {
         pRootTile->getTransform(),
         CesiumGeometry::Transforms::Y_UP_TO_Z_UP * glm::dmat4(glm::dmat3(2.0)));
   }
+
+  SUBCASE("Tileset with metadata") {
+    auto loaderResult = createTilesetGltfLoader(
+        testDataPath / "WithMetadata" / "root.tileset.gltf");
+
+    CHECK(!loaderResult.errors.hasErrors());
+    REQUIRE(loaderResult.pLoader);
+    REQUIRE(loaderResult.pRootTile);
+
+    TileExternalContent* pExternal =
+        loaderResult.pRootTile->getContent().getExternalContent();
+    REQUIRE(pExternal);
+
+    const TilesetMetadata& metadata = pExternal->metadata;
+    const CesiumUtility::IntrusivePointer<CesiumGltf::Schema>& schema =
+        metadata.pSchema;
+    REQUIRE(schema);
+    CHECK_EQ(schema->id, "foo");
+  }
 }

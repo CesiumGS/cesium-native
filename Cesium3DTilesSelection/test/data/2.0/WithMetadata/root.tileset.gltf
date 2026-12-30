@@ -1,0 +1,325 @@
+{
+  "asset": {
+    "version": "2.1",
+    "extras": {
+      "tilesetVersion": "1.2.3"
+    }
+  },
+  "extras": {
+    "name": "Sample Tileset"
+  },
+  "extensions": {
+    "3DTILES_tileset": {
+      "geometricError": 240
+    },
+    "EXT_geospatial_crs": {
+      "format": "wkid",
+      "extensions": {
+        "EXT_geospatial_crs_wkid": {
+          "authority": "EPSG",
+          "wkid": 4978
+        }
+      }
+    },
+    "EXT_structural_metadata": {
+      "schema": {
+        "id": "foo",
+        "name": "Foo",
+        "description": "A description of Foo.",
+        "version": "1.0.0",
+        "classes": {
+          "default": {
+            "name": "Default Class",
+            "description": "A description of the Default Class.",
+            "properties": {
+              "someProperty": {
+                "name": "Some Property",
+                "description": "A description of Some Property.",
+                "type": "STRING",
+                "semantic": "GREAT"
+              },
+              "id": {
+                "name": "ID",
+                "description": "A description of the ID property.",
+                "type": "SCALAR",
+                "componentType": "INT8"
+              },
+              "Longitude": {
+                "name": "Longitude",
+                "description": "A description of the Longitude property.",
+                "type": "SCALAR",
+                "componentType": "FLOAT64"
+              },
+              "Latitude": {
+                "name": "Latitude",
+                "description": "A description of the Latitude property.",
+                "type": "SCALAR",
+                "componentType": "FLOAT64"
+              },
+              "Height": {
+                "name": "Height",
+                "description": "A description of the Height property.",
+                "type": "SCALAR",
+                "componentType": "FLOAT64"
+              }
+            }
+          }
+        }
+      },
+      "statistics": {
+        "classes": {
+          "default": {
+            "id": {
+              "min": 0,
+              "max": 9
+            },
+            "Longitude": {
+              "min": -1.3197192952275933,
+              "max": -1.319644104024109
+            },
+            "Latitude": {
+              "min": 0.698848878034009,
+              "max": 0.6989046192460953
+            },
+            "Height": {
+              "min": 6.161747192963958,
+              "max": 85.41026367992163
+            }
+          }
+        }
+      }
+    }
+  },
+  "extensionsUsed": [
+    "3DTILES_tileset",
+    "3DTILES_shape_ellipsoid_region",
+    "EXT_geospatial_crs",
+    "EXT_structural_metadata"
+  ],
+  "extensionsRequired": [
+    "3DTILES_tileset",
+    "3DTILES_shape_ellipsoid_region"
+  ],
+  "externalAssets": [
+    {
+      "file": 0
+    },
+    {
+      "file": 1
+    },
+    {
+      "file": 2
+    },
+    {
+      "file": 3
+    },
+    {
+      "file": 4
+    },
+    {
+      "file": 5
+    }
+  ],
+  "files": [
+    {
+      "uri": "parent.gltf",
+      "mimeType": "model/gltf+json"
+    },
+    {
+      "uri": "ll.gltf",
+      "mimeType": "model/gltf+json"
+    },
+    {
+      "uri": "lr.gltf",
+      "mimeType": "model/gltf+json"
+    },
+    {
+      "uri": "ur.gltf",
+      "mimeType": "model/gltf+json"
+    },
+    {
+      "uri": "ul.gltf",
+      "mimeType": "model/gltf+json"
+    },
+    {
+      "uri": "external.tileset.gltf",
+      "mimeType": "model/gltf+json"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "root",
+      "extensions": {
+        "3DTILES_tileset": {
+          "geometricError": 70,
+          "refine": "ADD",
+          "content": {
+            "boundingVolume": {
+              "shape": 1
+            }
+          }
+        }
+      },
+      "boundingVolume": {
+        "shape": 0
+      },
+      "externalAsset": 0,
+      "children": [1, 2, 3, 4, 5]
+    },
+    {
+      "name": "ll",
+      "extensions": {
+        "3DTILES_tileset": {
+          "geometricError": 0
+        }
+      },
+      "boundingVolume": {
+        "shape": 2
+      },
+      "externalAsset": 1
+    },
+    {
+      "name": "lr",
+      "extensions": {
+        "3DTILES_tileset": {
+          "geometricError": 0
+        }
+      },
+      "boundingVolume": {
+        "shape": 3
+      },
+      "externalAsset": 2,
+      "extras": {
+        "id": "Special Tile"
+      }
+    },
+    {
+      "name": "ur",
+      "extensions": {
+        "3DTILES_tileset": {
+          "geometricError": 0
+        }
+      },
+      "boundingVolume": {
+        "shape": 4
+      },
+      "externalAsset": 3
+    },
+    {
+      "name": "ul",
+      "extensions": {
+        "3DTILES_tileset": {
+          "geometricError": 0
+        }
+      },
+      "boundingVolume": {
+        "shape": 5
+      },
+      "externalAsset": 4
+    },
+    {
+      "name": "external",
+      "extensions": {
+        "3DTILES_tileset": {
+          "geometricError": 35
+        }
+      },
+      "boundingVolume": {
+        "shape": 5
+      },
+      "externalAsset": 5
+    }
+  ],
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [0]
+    }
+  ],
+  "shapes": [
+    {
+      "name": "root node bounding volume",
+      "type": "ellipsoid region",
+      "extensions": {
+        "3DTILES_shape_ellipsoid_region": {
+          "minimumHeight": 0.0,
+          "maximumHeight": 88,
+          "minimumLongitude": -1.3197209591796106,
+          "maximumLongitude": -1.3196390408203893,
+          "minimumLatitude": 0.6988424218,
+          "maximumLatitude": 0.6989055782
+        }
+      }
+    },
+    {
+      "name": "root content bounding volume",
+      "type": "ellipsoid region",
+      "extensions": {
+        "3DTILES_shape_ellipsoid_region": {
+          "minimumHeight": 0.0,
+          "maximumHeight": 88,
+          "minimumLongitude": -1.3197004795898053,
+          "maximumLongitude": -1.3196595204101946,
+          "minimumLatitude": 0.6988582109,
+          "maximumLatitude": 0.6988897891
+        }
+      }
+    },
+    {
+      "name": "ll node bounding volume",
+      "type": "ellipsoid region",
+      "extensions": {
+        "3DTILES_shape_ellipsoid_region": {
+          "minimumHeight": 0.0,
+          "maximumHeight": 20,
+          "minimumLongitude": -1.3197209591796106,
+          "maximumLongitude": -1.31968,
+          "minimumLatitude": 0.6988424218,
+          "maximumLatitude": 0.698874
+        }
+      }
+    },
+    {
+      "name": "lr node bounding volume",
+      "type": "ellipsoid region",
+      "extensions": {
+        "3DTILES_shape_ellipsoid_region": {
+          "minimumHeight": 0.0,
+          "maximumHeight": 20,
+          "minimumLongitude": -1.31968,
+          "maximumLongitude": -1.3196390408203893,
+          "minimumLatitude": 0.6988424218,
+          "maximumLatitude": 0.698874
+        }
+      }
+    },
+    {
+      "name": "ur node bounding volume",
+      "type": "ellipsoid region",
+      "extensions": {
+        "3DTILES_shape_ellipsoid_region": {
+          "minimumHeight": 0.0,
+          "maximumHeight": 20,
+          "minimumLongitude": -1.31968,
+          "maximumLongitude": -1.3196390408203893,
+          "minimumLatitude": 0.698874,
+          "maximumLatitude": 0.6989055782
+        }
+      }
+    },
+    {
+      "name": "ul and external node bounding volume",
+      "type": "ellipsoid region",
+      "extensions": {
+        "3DTILES_shape_ellipsoid_region": {
+          "minimumHeight": 0.0,
+          "maximumHeight": 20,
+          "minimumLongitude": -1.3197209591796106,
+          "maximumLongitude": -1.31968,
+          "minimumLatitude": 0.698874,
+          "maximumLatitude": 0.6989055782
+        }
+      }
+    }
+  ]
+}

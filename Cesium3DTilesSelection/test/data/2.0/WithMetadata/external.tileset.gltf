@@ -1,0 +1,140 @@
+{
+  "asset": {
+    "version": "2.1",
+    "extras": {
+      "tilesetVersion": "1.2.3"
+    }
+  },
+  "extras": {
+    "name": "Sample Tileset"
+  },
+  "extensions": {
+    "3DTILES_tileset": {
+      "geometricError": 35,
+      "extensions": {
+        "EXT_structural_metadata": {
+          "class": "someClass",
+          "properties": {
+            "someProperty": "foo"
+          }
+        }
+      }
+    },
+    "3DTILES_layers": {
+      "layers": [
+        {
+          "name": "group0",
+          "extensions": {
+            "EXT_structural_metadata": {
+              "class": "someClass",
+              "properties": {
+                "someProperty": "test"
+              }
+            }
+          }
+        },
+        {
+          "name": "group1",
+          "extensions": {
+            "EXT_structural_metadata": {
+              "class": "someClass",
+              "properties": {
+                "someProperty": "another"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "EXT_geospatial_crs": {
+      "format": "wkid",
+      "extensions": {
+        "EXT_geospatial_crs_wkid": {
+          "authority": "EPSG",
+          "wkid": 4978
+        }
+      }
+    },
+    "EXT_structural_metadata": {
+      "schema": {
+        "id": "bar",
+        "name": "Bar",
+        "description": "A description of Bar.",
+        "version": "3.2.1",
+        "classes": {
+          "someClass": {
+            "name": "Some Class!",
+            "description": "A description of Some Class.",
+            "properties": {
+              "someProperty": {
+                "name": "Some Property",
+                "description": "A description of Some Property.",
+                "type": "STRING",
+                "semantic": "GREAT"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "extensionsUsed": [
+    "3DTILES_tileset",
+    "3DTILES_shape_ellipsoid_region",
+    "3DTILES_layers",
+    "EXT_geospatial_crs",
+    "EXT_structural_metadata"
+  ],
+  "extensionsRequired": [
+    "3DTILES_tileset",
+    "3DTILES_shape_ellipsoid_region"
+  ],
+  "externalAssets": [
+    {
+      "file": 0
+    }
+  ],
+  "files": [
+    {
+      "uri": "parent.glb",
+      "mimeType": "model/gltf-binary"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "root",
+      "extensions": {
+        "3DTILES_tileset": {
+          "geometricError": 35,
+          "refine": "REPLACE"
+        }
+      },
+      "boundingVolume": {
+        "shape": 0
+      },
+      "externalAsset": 0
+    }
+  ],
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [0]
+    }
+  ],
+  "shapes": [
+    {
+      "name": "root node bounding volume",
+      "type": "ellipsoid region",
+      "extensions": {
+        "3DTILES_shape_ellipsoid_region": {
+          "minimumHeight": 0.0,
+          "maximumHeight": 88,
+          "minimumLongitude": -1.3197209591796106,
+          "maximumLongitude": -1.3196390408203893,
+          "minimumLatitude": 0.6988424218,
+          "maximumLatitude": 0.6989055782
+        }
+      }
+    }
+  ]
+}

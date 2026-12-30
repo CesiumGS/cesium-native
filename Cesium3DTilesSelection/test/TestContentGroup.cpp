@@ -1,4 +1,5 @@
 #include "SimplePrepareRendererResource.h"
+#include "TilesetLoaderTestUtility.h"
 
 #include <Cesium3DTilesSelection/Tile.h>
 #include <Cesium3DTilesSelection/TileContent.h>
@@ -69,7 +70,8 @@ public:
   int64_t group;
 };
 
-static bool doesTileMeetSSE(
+namespace {
+bool doesTileMeetSSE(
     const ViewState& viewState,
     const Tile& tile,
     const Tileset& tileset) {
@@ -80,7 +82,7 @@ static bool doesTileMeetSSE(
   return sse < tileset.getOptions().maximumScreenSpaceError;
 }
 
-static void initializeTileset(Tileset& tileset, int64_t group = -1) {
+void initializeTileset(Tileset& tileset, int64_t group = -1) {
   // create a random view state so that we can able to load the tileset first
   const Ellipsoid& ellipsoid = Ellipsoid::WGS84;
   Cartographic viewPositionCartographic{
@@ -119,7 +121,7 @@ static void initializeTileset(Tileset& tileset, int64_t group = -1) {
   tileset.loadTiles();
 }
 
-static ViewState zoomToTile(const Tile& tile, int64_t group) {
+ViewState zoomToTile(const Tile& tile, int64_t group) {
   const BoundingRegion* pRegion =
       std::get_if<BoundingRegion>(&tile.getBoundingVolume());
   REQUIRE(pRegion != nullptr);
@@ -154,12 +156,13 @@ static ViewState zoomToTile(const Tile& tile, int64_t group) {
   return result;
 }
 
-static ViewState zoomToTileset(const Tileset& tileset, int64_t group = -1) {
+ViewState zoomToTileset(const Tileset& tileset, int64_t group = -1) {
   const Tile* pRoot = tileset.getRootTile();
   REQUIRE(pRoot != nullptr);
 
   return zoomToTile(*pRoot, group);
 }
+} // namespace
 
 TEST_CASE("Test additive refinement with groups sanity check") {
   std::vector<std::string> files{
@@ -172,26 +175,9 @@ TEST_CASE("Test additive refinement with groups sanity check") {
       "tileset3/tileset3.json",
       "tileset3/ll.b3dm"};
 
-  std::map<std::string, std::shared_ptr<SimpleAssetRequest>>
-      mockCompletedRequests;
-  for (const auto& file : files) {
-    std::unique_ptr<SimpleAssetResponse> mockCompletedResponse =
-        std::make_unique<SimpleAssetResponse>(
-            static_cast<uint16_t>(200),
-            "doesn't matter",
-            CesiumAsync::HttpHeaders{},
-            readFile(testDataPath / file));
-    mockCompletedRequests.insert(
-        {file,
-         std::make_shared<SimpleAssetRequest>(
-             "GET",
-             file,
-             CesiumAsync::HttpHeaders{},
-             std::move(mockCompletedResponse))});
-  }
-
   std::shared_ptr<SimpleAssetAccessor> mockAssetAccessor =
-      std::make_shared<SimpleAssetAccessor>(std::move(mockCompletedRequests));
+      std::make_shared<SimpleAssetAccessor>(
+          createMockCompletedRequests(testDataPath, files));
   TilesetExternals tilesetExternals{
       mockAssetAccessor,
       std::make_shared<SimplePrepareRendererResource>(),
@@ -351,26 +337,9 @@ TEST_CASE("Test additive refinement with groups") {
       "tileset3/tileset3.json",
       "tileset3/ll.b3dm"};
 
-  std::map<std::string, std::shared_ptr<SimpleAssetRequest>>
-      mockCompletedRequests;
-  for (const auto& file : files) {
-    std::unique_ptr<SimpleAssetResponse> mockCompletedResponse =
-        std::make_unique<SimpleAssetResponse>(
-            static_cast<uint16_t>(200),
-            "doesn't matter",
-            CesiumAsync::HttpHeaders{},
-            readFile(testDataPath / file));
-    mockCompletedRequests.insert(
-        {file,
-         std::make_shared<SimpleAssetRequest>(
-             "GET",
-             file,
-             CesiumAsync::HttpHeaders{},
-             std::move(mockCompletedResponse))});
-  }
-
   std::shared_ptr<SimpleAssetAccessor> mockAssetAccessor =
-      std::make_shared<SimpleAssetAccessor>(std::move(mockCompletedRequests));
+      std::make_shared<SimpleAssetAccessor>(
+          createMockCompletedRequests(testDataPath, files));
   TilesetExternals tilesetExternals{
       mockAssetAccessor,
       std::make_shared<SimplePrepareRendererResource>(),

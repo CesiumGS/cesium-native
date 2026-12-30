@@ -16,6 +16,8 @@
 #include <memory>
 #include <string>
 
+using namespace CesiumNativeTests;
+
 namespace Cesium3DTilesSelection {
 
 TilesetContentLoaderResult<TilesetJsonLoader>
@@ -46,6 +48,29 @@ createTilesetGltfLoader(const std::filesystem::path& tilesetPath) {
   externals.asyncSystem.dispatchMainThreadTasks();
 
   return loaderResultFuture.wait();
+}
+
+std::map<std::string, std::shared_ptr<CesiumNativeTests::SimpleAssetRequest>>
+createMockCompletedRequests(
+    const std::filesystem::path& path,
+    const std::vector<std::string>& files) {
+  std::map<std::string, std::shared_ptr<SimpleAssetRequest>> requests;
+  for (const auto& file : files) {
+    std::unique_ptr<SimpleAssetResponse> mockCompletedResponse =
+        std::make_unique<SimpleAssetResponse>(
+            static_cast<uint16_t>(200),
+            "doesn't matter",
+            CesiumAsync::HttpHeaders{},
+            readFile(path / file));
+    requests.insert(
+        {file,
+         std::make_shared<SimpleAssetRequest>(
+             "GET",
+             file,
+             CesiumAsync::HttpHeaders{},
+             std::move(mockCompletedResponse))});
+  }
+  return requests;
 }
 
 TilesetExternals createMockJsonTilesetExternals(

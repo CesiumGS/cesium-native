@@ -4,20 +4,22 @@
 #include "TilesetJsonLoader.h"
 
 #include <CesiumNativeTests/SimpleAssetAccessor.h>
+#include <CesiumNativeTests/SimpleAssetRequest.h>
 
 #include <filesystem>
 #include <memory>
 #include <string>
-
-namespace CesiumNativeTests {
-class SimpleAssetAccessor;
-} // namespace CesiumNativeTests
 
 namespace Cesium3DTilesSelection {
 
 struct TileLoadResult;
 class Tile;
 class TilesetContentLoader;
+
+std::map<std::string, std::shared_ptr<CesiumNativeTests::SimpleAssetRequest>>
+createMockCompletedRequests(
+    const std::filesystem::path& path,
+    const std::vector<std::string>& files);
 
 TilesetExternals createMockJsonTilesetExternals(
     const std::string& tilesetPath,
