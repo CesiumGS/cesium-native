@@ -1,0 +1,17 @@
+{
+  "name": "@cesium/pr-review-queue",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Shows what each open pull request is waiting on and syncs that state into GitHub Project fields",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "queue": "node src/queue-cli.mjs",
+    "sync": "node src/board-sync.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "author": "CesiumGS, Inc. and Contributors",
+  "license": "Apache-2.0"
+}

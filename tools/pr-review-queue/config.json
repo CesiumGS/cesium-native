@@ -1,0 +1,10 @@
+{
+  "teams": {
+    "native": {
+      "label": "Native Runtimes",
+      "repos": ["CesiumGS/cesium-native", "CesiumGS/cesium-unreal", "CesiumGS/cesium-unity"],
+      "noPrCiRepos": ["CesiumGS/cesium-unreal", "CesiumGS/cesium-unity"],
+      "project": { "owner": "CesiumGS", "number": 68 }
+    }
+  }
+}
