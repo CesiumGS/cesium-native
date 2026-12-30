@@ -11,6 +11,7 @@
 #include <CesiumTilesetJson/ClassProperty.h>
 #include <CesiumTilesetJson/GroupMetadata.h>
 #include <CesiumTilesetJson/MetadataEntity.h>
+#include <CesiumTilesetJson/Properties.h>
 #include <CesiumTilesetJson/Schema.h>
 #include <CesiumTilesetJson/Statistics.h>
 
@@ -220,6 +221,15 @@ MetadataInterop::convertPropertyStatistics(
   return result;
 }
 
+CesiumGltf::PropertyStatistics
+MetadataInterop::convertProperties(CesiumTilesetJson::Properties&& properties) {
+  CesiumGltf::PropertyStatistics result;
+  result.min = std::move(properties.minimum);
+  result.max = std::move(properties.maximum);
+  mergeExtensibleObjectProperties(result, properties);
+  return result;
+}
+
 CesiumGltf::ClassStatistics MetadataInterop::convertClassStatistics(
     CesiumTilesetJson::ClassStatistics&& classStatistics) {
   CesiumGltf::ClassStatistics result;
@@ -258,6 +268,19 @@ MetadataInterop::convertStatistics(CesiumTilesetJson::Statistics&& statistics) {
         convertClassStatistics(std::move(classStatistics)));
   }
   mergeExtensibleObjectProperties(result, statistics);
+  return result;
+}
+
+CesiumGltf::ClassStatistics MetadataInterop::convertDictionaryOfProperties(
+    std::unordered_map<std::string, CesiumTilesetJson::Properties>&&
+        properties) {
+  CesiumGltf::ClassStatistics result;
+  result.properties.reserve(properties.size());
+  for (auto& [propertyName, propertyValues] : properties) {
+    result.properties.emplace(
+        propertyName,
+        convertProperties(std::move(propertyValues)));
+  }
   return result;
 }
 

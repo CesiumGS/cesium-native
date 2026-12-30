@@ -40,11 +40,6 @@ public:
   Asset asset;
 
   /**
-   * @brief A dictionary object of metadata about per-feature properties.
-   */
-  std::unordered_map<std::string, CesiumTilesetJson::Properties> properties;
-
-  /**
    * @brief A pointer to an object defining the structure of metadata classes
    * and enums. When this is not null, then `schemaUri` shall be undefined.
    */

@@ -16,6 +16,7 @@
 #include <CesiumTilesetJson/EnumValue.h>
 #include <CesiumTilesetJson/GroupMetadata.h>
 #include <CesiumTilesetJson/MetadataEntity.h>
+#include <CesiumTilesetJson/Properties.h>
 #include <CesiumTilesetJson/PropertyStatistics.h>
 #include <CesiumTilesetJson/Schema.h>
 #include <CesiumTilesetJson/Statistics.h>
@@ -26,6 +27,7 @@
 
 #include <cstdint>
 #include <string>
+#include <unordered_map>
 #include <utility>
 
 using namespace Cesium3DTiles;
@@ -369,6 +371,29 @@ TEST_CASE("Test MetadataInterop") {
     }
   }
 
+  SUBCASE("convertProperties") {
+    CesiumTilesetJson::Properties properties;
+    properties.minimum = -10.5;
+    properties.maximum = 20.25;
+    properties.extras["foo"] = JsonValue("bar");
+
+    CesiumGltf::PropertyStatistics result =
+        MetadataInterop::convertProperties(std::move(properties));
+
+    REQUIRE_UNARY(result.min);
+    CHECK_EQ(result.min->getSafeNumber<double>(), -10.5);
+    REQUIRE_UNARY(result.max);
+    CHECK_EQ(result.max->getSafeNumber<double>(), 20.25);
+    CHECK_FALSE(result.mean);
+    CHECK_FALSE(result.median);
+    CHECK_FALSE(result.standardDeviation);
+    CHECK_FALSE(result.variance);
+    CHECK_FALSE(result.sum);
+    CHECK_UNARY(result.occurrences.empty());
+    REQUIRE_EQ(result.extras.size(), 1);
+    CHECK_EQ(result.extras.at("foo").getString(), "bar");
+  }
+
   SUBCASE("convertClassStatistics") {
     SUBCASE("from 3D Tiles 1.1 to glTF") {
       CesiumTilesetJson::ClassStatistics stats;
@@ -398,6 +423,45 @@ TEST_CASE("Test MetadataInterop") {
       REQUIRE_EQ(result.properties.size(), 1);
       REQUIRE_UNARY(result.properties.at("p").max);
       CHECK_EQ(result.properties.at("p").max->getSafeNumber<double>(), 7.0);
+    }
+  }
+
+  SUBCASE("convertDictionaryOfProperties") {
+    SUBCASE("converts each property") {
+      std::unordered_map<std::string, CesiumTilesetJson::Properties>
+          properties;
+      properties["Height"].minimum = 1.0;
+      properties["Height"].maximum = 100.0;
+      properties["Longitude"].minimum = -1.3;
+      properties["Longitude"].maximum = -1.2;
+
+      CesiumGltf::ClassStatistics result =
+          MetadataInterop::convertDictionaryOfProperties(
+              std::move(properties));
+
+      CHECK_FALSE(result.count);
+      REQUIRE_EQ(result.properties.size(), 2);
+
+      const CesiumGltf::PropertyStatistics& height =
+          result.properties.at("Height");
+      REQUIRE_UNARY(height.min);
+      CHECK_EQ(height.min->getSafeNumber<double>(), 1.0);
+      REQUIRE_UNARY(height.max);
+      CHECK_EQ(height.max->getSafeNumber<double>(), 100.0);
+
+      const CesiumGltf::PropertyStatistics& longitude =
+          result.properties.at("Longitude");
+      REQUIRE_UNARY(longitude.min);
+      CHECK_EQ(longitude.min->getSafeNumber<double>(), -1.3);
+      REQUIRE_UNARY(longitude.max);
+      CHECK_EQ(longitude.max->getSafeNumber<double>(), -1.2);
+    }
+
+    SUBCASE("empty dictionary") {
+      CesiumGltf::ClassStatistics result =
+          MetadataInterop::convertDictionaryOfProperties({});
+      CHECK_FALSE(result.count);
+      CHECK_UNARY(result.properties.empty());
     }
   }
 

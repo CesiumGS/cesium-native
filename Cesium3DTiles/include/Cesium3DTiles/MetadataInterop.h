@@ -23,6 +23,7 @@ struct Enum;
 struct EnumValue;
 struct GroupMetadata;
 struct PropertyStatistics;
+struct Properties;
 struct Schema;
 struct Statistics;
 struct MetadataEntity;
@@ -153,6 +154,16 @@ public:
       CesiumGltf::PropertyStatistics&& propertyStatistics);
 
   /**
+   * @brief Converts a @ref CesiumTilesetJson::Properties to a @ref
+   * CesiumGltf::PropertyStatistics.
+   *
+   * @param buffer The @ref CesiumTilesetJson::Properties to convert.
+   * @returns The converted properties.
+   */
+  static CesiumGltf::PropertyStatistics
+  convertProperties(CesiumTilesetJson::Properties&& properties);
+
+  /**
    * @brief Converts a @ref CesiumGltf::ClassStatistics to a @ref
    * CesiumTilesetJson::ClassStatistics.
    *
@@ -172,6 +183,18 @@ public:
    */
   static CesiumGltf::ClassStatistics
   convertClassStatistics(CesiumTilesetJson::ClassStatistics&& classStatistics);
+
+  /**
+   * @brief Converts a dictionary of properties (from @ref
+   * CesiumTilesetJson::Tileset::properties) to a @ref
+   * CesiumGltf::ClassStatistics.
+   *
+   * @param properties The dictionary of properties to convert.
+   * @returns The converted class statistics.
+   */
+  static CesiumGltf::ClassStatistics convertDictionaryOfProperties(
+      std::unordered_map<std::string, CesiumTilesetJson::Properties>&&
+          properties);
 
   /**
    * @brief Converts a @ref CesiumTilesetJson::Statistics to a @ref

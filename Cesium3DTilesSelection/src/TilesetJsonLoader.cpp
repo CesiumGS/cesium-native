@@ -25,7 +25,9 @@
 #include <CesiumAsync/IAssetResponse.h>
 #include <CesiumGeometry/Axis.h>
 #include <CesiumGeospatial/Ellipsoid.h>
+#include <CesiumGltf/ClassStatistics.h>
 #include <CesiumGltf/Schema.h>
+#include <CesiumGltf/Statistics.h>
 #include <CesiumGltfConverters/GltfConverterResult.h>
 #include <CesiumGltfConverters/GltfConverters.h>
 #include <CesiumGltfReader/GltfReader.h>
@@ -67,6 +69,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -590,6 +593,78 @@ TilesetContentLoaderResult<TilesetJsonLoader> parseTilesetJson(
       ErrorList{}};
 }
 
+CesiumUtility::ErrorList convertTilesetProperties(
+    std::unordered_map<std::string, CesiumTilesetJson::Properties>& properties,
+    Cesium3DTiles::TilesetMetadata& metadata) {
+  if (!metadata.pSchema) {
+    return CesiumUtility::ErrorList::error(
+        "Could not upgrade 3D Tiles 1.0 properties because of the unresolved "
+        "schema in the tileset metadata.");
+  }
+
+  // "properties" from 3D Tiles 1.0 are not defined by the schema / class
+  // stucture introduced in 1.1, so manually look for a best-fitting
+  // class. If one is not present, add it under a "default" class, which
+  // is what BatchTableToGltfStructuralMetadata.cpp does.
+  std::string_view bestFittingClass;
+
+  size_t bestFittingClassPropertyCount = 0;
+  for (auto& [className, classProperties] : metadata.pSchema->classes) {
+    size_t propertyCount = 0;
+    for (auto& [propertyName, property] : classProperties.properties) {
+      if (properties.contains(propertyName)) {
+        ++propertyCount;
+      }
+    }
+    if (propertyCount > bestFittingClassPropertyCount) {
+      bestFittingClassPropertyCount = propertyCount;
+      bestFittingClass = className;
+    }
+  }
+
+  if (bestFittingClass.empty()) {
+    bestFittingClass = "default";
+  }
+
+  if (!metadata.statistics) {
+    metadata.statistics.emplace();
+  }
+
+  CesiumUtility::ErrorList errors;
+
+  std::unordered_map<std::string, CesiumGltf::ClassStatistics>& classes =
+      metadata.statistics->classes;
+  const std::string className(bestFittingClass);
+
+  auto classIt = classes.find(className);
+  if (classIt == classes.end()) {
+    classes.emplace(
+        className,
+        MetadataInterop::convertDictionaryOfProperties(std::move(properties)));
+    return errors;
+  }
+
+  // Statistics already exist for this class, so only fill in properties that
+  // don't already have statistics.
+  CesiumGltf::ClassStatistics& classStatistics = classIt->second;
+  for (auto& [propertyName, property] : properties) {
+    if (classStatistics.properties.contains(propertyName)) {
+      errors.emplaceWarning(fmt::format(
+          "Skipped upgrading 3D Tiles 1.0 property \"{}\" because statistics "
+          "already exist for it in class \"{}\".",
+          propertyName,
+          className));
+      continue;
+    }
+
+    classStatistics.properties.emplace(
+        propertyName,
+        MetadataInterop::convertProperties(std::move(property)));
+  }
+
+  return errors;
+}
+
 void removeRootPropertyAndParseTilesetMetadata(
     const std::shared_ptr<spdlog::logger>& pLogger,
     const std::string& baseUrl,
@@ -633,7 +708,6 @@ void removeRootPropertyAndParseTilesetMetadata(
     metadata.extensionsUsed = std::move(tileset.extensionsUsed);
     metadata.extras = std::move(tileset.extras);
     metadata.geometricError = tileset.geometricError;
-    metadata.properties = std::move(tileset.properties);
 
     if (tileset.schema) {
       metadata.pSchema.emplace(
@@ -650,6 +724,11 @@ void removeRootPropertyAndParseTilesetMetadata(
     if (tileset.metadata) {
       metadata.metadata.emplace(
           MetadataInterop::convertMetadataEntity(std::move(*tileset.metadata)));
+    }
+
+    if (!tileset.properties.empty()) {
+      CesiumUtility::ErrorList errors =
+          convertTilesetProperties(tileset.properties, metadata);
     }
 
     if (!tileset.groups.empty()) {
