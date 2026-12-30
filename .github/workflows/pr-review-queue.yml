@@ -2,7 +2,7 @@ name: PR Review Queue
 on:
   # TEMPORARY: dry-run test from the feature branch. Remove before merging.
   push:
-    branches: [feature/pr-review-queue]
+    branches: [pr-review-queue-action]
   schedule:
     # US Eastern time, adjusted for daylight saving. GitHub may start runs a few minutes late.
     - cron: "20 13 * * 1" # Monday 1:20 PM
