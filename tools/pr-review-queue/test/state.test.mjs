@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ciLabel, classify, normalizePr, WAITING_ON_STATES, workingDaysBetween } from "../src/state.mjs";
+import { ciLabel, classify, normalizePr, WAITING_ON_STATES } from "../src/state.mjs";
 
 const NOW = new Date("2026-12-18T12:00:00Z");
 const human = (login) => ({ login, __typename: "User" });
@@ -123,8 +123,9 @@ test("extra ignored logins are treated as bots", () => {
   assert.equal(classify(normalizePr(n, "o/r", []), NOW).waitingOn, "Author: respond to feedback");
 });
 
-test("drafts are their own state and working days skip weekends", () => {
-  assert.equal(run(node({ isDraft: true })).waitingOn, "Draft");
-  // Fri 2026-12-11 12:00 to Fri 2026-12-18 12:00 = 5 working days.
-  assert.equal(workingDaysBetween("2026-12-11T12:00:00Z", NOW), 5);
+test("drafts are their own state and days waiting are calendar days", () => {
+  // Fri 2026-12-11 12:00 to Fri 2026-12-18 12:00 spans a weekend: 7 calendar days.
+  const r = run(node({ isDraft: true, timelineItems: { nodes: [commit("2026-12-11T12:00:00Z")] } }));
+  assert.equal(r.waitingOn, "Draft");
+  assert.equal(r.waitingDays, 7);
 });

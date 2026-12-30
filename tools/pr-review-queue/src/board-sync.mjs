@@ -20,7 +20,7 @@ const CI_ALIASES = { error: "failure", expected: "pending" };
 // `value` is the desired field value for a classified PR row.
 const FIELDS = [
   { name: "Waiting On", type: "SINGLE_SELECT", options: WAITING_ON_STATES, value: (r) => r.waitingOn },
-  { name: "Days Waiting", type: "NUMBER", value: (r) => r.waitingWorkingDays },
+  { name: "Days Waiting", type: "NUMBER", value: (r) => r.waitingDays },
   { name: "Waiting Since", type: "DATE", value: (r) => r.since.slice(0, 10) },
   { name: "Last Human Activity", type: "DATE", value: (r) => r.lastActivity?.at.slice(0, 10) ?? null },
   { name: "Last Activity", type: "TEXT", value: (r) => r.lastActivity?.label ?? null },

@@ -153,16 +153,6 @@ function latest(events) {
   return events.reduce((a, b) => (!a || Date.parse(b.at) > Date.parse(a.at) ? b : a), null);
 }
 
-export function workingDaysBetween(fromIso, now) {
-  let days = 0;
-  const end = now.getTime();
-  for (let t = Date.parse(fromIso); t + DAY_MS <= end; t += DAY_MS) {
-    const dow = new Date(t).getUTCDay();
-    if (dow !== 0 && dow !== 6) days++;
-  }
-  return days;
-}
-
 /**
  * Returns the first matching state. `since` is when the PR entered that state
  * where an event marks it; otherwise it falls back to the last human activity
@@ -209,6 +199,5 @@ export function classify(pr, now = new Date()) {
       ? { at: lastAny.at, label: `${lastAny.label}${lastAny.side === "other" ? ` (${lastAny.actor})` : ""}` }
       : null,
     waitingDays: Math.floor((now - Date.parse(result.since)) / DAY_MS),
-    waitingWorkingDays: workingDaysBetween(result.since, now),
   };
 }

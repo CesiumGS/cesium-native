@@ -29,27 +29,29 @@ Sync options:
 
 ## What each PR is waiting on
 
-The first matching rule wins.
+The first matching rule wins. Days Waiting counts from the point in the last column, which is also the Waiting Since date.
 
-| Waiting on | Rule |
-| --- | --- |
-| Draft | The PR is a draft. |
-| Author: CLA check failing | A check whose name contains the word `cla` failed. |
-| Author: merge conflicts | GitHub reports the PR as conflicting. |
-| Author: changes requested | A person requested changes and the author has not pushed or replied since. |
-| Reviewer: re-review | Changes were requested, or feedback was given, and the author has since pushed or replied. |
-| Author: CI failing | Checks rolled up to failure or error. |
-| Author: address comments | Approved, but a review thread started by a person is unresolved. |
-| Ready to merge | A person approved and nothing is blocking. |
-| Author: respond to feedback | Someone other than the author commented or reviewed after the author's last activity. |
-| Reviewer: first review | No feedback yet and a reviewer is requested. |
-| Needs reviewer | No feedback yet and no reviewer is requested. |
+| Waiting on | Rule | Clock starts at |
+| --- | --- | --- |
+| Draft | The PR is a draft. | Last human activity |
+| Author: CLA check failing | A check whose name contains the word `cla` failed. | Last human activity (approximate) |
+| Author: merge conflicts | GitHub reports the PR as conflicting. | Last human activity (approximate) |
+| Author: changes requested | A person requested changes and the author has not pushed or replied since. | The changes request |
+| Reviewer: re-review | Changes were requested, or feedback was given, and the author has since pushed or replied. | The author's last push or reply |
+| Author: CI failing | Checks rolled up to failure or error. | Last human activity (approximate) |
+| Author: address comments | Approved, but a review thread started by a person is unresolved. | The last feedback, or the approval |
+| Ready to merge | A person approved and nothing is blocking. | The approval |
+| Author: respond to feedback | Someone other than the author commented or reviewed after the author's last activity. | The last feedback |
+| Reviewer: first review | No feedback yet and a reviewer is requested. | When the PR was opened or marked ready for review |
+| Needs reviewer | No feedback yet and no reviewer is requested. | When the PR was opened or marked ready for review |
 
 Notes on the values:
 
 - Bots (`Bot` accounts, logins ending in `[bot]`, Copilot, github-actions, dependabot, CLAassistant, plus `ignoredLogins` from the config) never count as activity, feedback, or unresolved threads. GitHub's own `updatedAt` is not used because bots and label changes bump it.
 - Last human activity is the latest push, force-push, comment, review, thread reply, or ready-for-review by a person.
-- Days Waiting is in working days (Monday to Friday) since the PR entered its state. A `~` in the table means the start is approximated from last human activity, because no event marks it (conflicts, failing CI, CLA).
+- Days Waiting is whole calendar days (complete 24-hour periods, weekends and holidays included) since the PR entered its state. A `~` in the table means the start is approximated from last human activity, because no event marks it (conflicts, failing CI, CLA).
+- Days Waiting and Last Human Activity often differ. Activity that does not change the state, such as the author commenting while waiting for a first review, updates Last Human Activity but does not reset Days Waiting.
+- Dates are in UTC, so evening activity in the Americas can show the next day's date.
 - Pushes are dated by commit date plus force-push events, so a rebased long-lived branch can look older than it is.
 - Commits are attributed to the PR author. A maintainer pushing to someone else's branch counts as author activity.
 - CI shows `no PR CI` for repos listed in `noPrCiRepos` that do not build on pull requests and only have a CLA check, and `no checks` when GitHub has no check results for the latest commit (for example, PRs with merge conflicts). Neither counts as failing.

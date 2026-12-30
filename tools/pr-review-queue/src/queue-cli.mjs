@@ -33,7 +33,7 @@ function render(team, rows, now) {
     const cells = [
       `[${r.repo.split("/")[1]}#${r.number}](${r.url})`,
       r.waitingOn,
-      `${r.waitingWorkingDays}${r.approx ? "~" : ""}`,
+      `${r.waitingDays}${r.approx ? "~" : ""}`,
       act,
       r.nextOwner,
       ciLabel(r, team.noPrCiRepos),
@@ -43,7 +43,7 @@ function render(team, rows, now) {
     ];
     console.log(`| ${cells.map(cell).join(" | ")} |`);
   }
-  console.log("\nDays = working days waiting; `~` means the start is approximated from last human activity.\n");
+  console.log("\nDays = calendar days in the current state; `~` means the start is approximated from last human activity.\n");
 }
 
 const opts = parseArgs(process.argv.slice(2), { team: "list", config: "value", json: "flag", now: "value" });
