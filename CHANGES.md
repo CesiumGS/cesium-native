@@ -6,8 +6,9 @@
 
 - `Cesium3DTilesSelection::TilesetMetadata` has moved to the `Cesium3DTiles` library and is now based on glTF 2.1 metadata:
   - `TilesetMetadata::metadata` is now an optional `CesiumGltf::ExtensionExtStructuralMetadata` instead of `CesiumTilesetJson::MetadataEntity`.
-  - `TilesetMetadata::groups` has been replaced by `TilesetMetadata::layers`, which uses `CesiumGltf::Layer` instead of `CesiumTilesetJson::GroupMetadata`.
-- `CesiumTilesetJson::MetadataQuery` has moved to the `Cesium3DTiles` library and now uses `CesiumGltf::Schema` and `CesiumGltf::ExtensionExtStructuralMetadata` instead of `CesiumTilesetJson::Schema` and `CesiumTilesetJson::MetadataEntity`.
+  - `TilesetMetadata::groups` has been replaced by `TilesetMetadata::layers`, using `CesiumGltf::Layer` instead of `CesiumTilesetJson::GroupMetadata`.
+  - `TilesetMetadata::asset` is now typed as an `Asset` struct that combines properties from 3D Tiles 1.0 to 2.0.
+- `CesiumTilesetJson::MetadataQuery` has moved to the `Cesium3DTiles` library, using `CesiumGltf::Schema` and `CesiumGltf::ExtensionExtStructuralMetadata` instead of `CesiumTilesetJson::Schema` and `CesiumTilesetJson::MetadataEntity` respectively.
 
 ##### Fixes :wrench:
 

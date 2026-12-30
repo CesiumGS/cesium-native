@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Cesium3DTiles/Asset.h>
 #include <Cesium3DTiles/Library.h>
 #include <CesiumAsync/SharedFuture.h>
 #include <CesiumGltf/ExtensionExtStructuralMetadata.h>
@@ -31,30 +32,12 @@ namespace Cesium3DTiles {
 class CESIUM3DTILES_API TilesetMetadata
     : public CesiumUtility::ExtensibleObject {
 public:
-  /**
-   * @brief Metadata about the entire tileset. Holds properties from 3D
-   * Tiles 1.0 to 2.0.
-   */
-  struct Asset {
-    /**
-     * @brief The 3D Tiles version. The version defines the JSON schema for the
-     * tileset JSON and the base set of tile formats.
-     */
-    std::string version;
-
-    /**
-     * @brief Application-specific version of this tileset, e.g., for when an
-     * existing tileset is updated.
-     */
-    std::optional<std::string> tilesetVersion;
-  };
-
   ~TilesetMetadata() noexcept;
 
   /**
    * @brief Metadata about the entire tileset.
    */
-  CesiumTilesetJson::Asset asset;
+  Asset asset;
 
   /**
    * @brief A dictionary object of metadata about per-feature properties.

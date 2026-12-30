@@ -622,7 +622,12 @@ void removeRootPropertyAndParseTilesetMetadata(
     CesiumTilesetJson::Tileset& tileset = *tilesetResult.value;
     Cesium3DTiles::TilesetMetadata& metadata = externalContent.metadata;
 
-    metadata.asset = std::move(tileset.asset);
+    Cesium3DTiles::Asset& asset = metadata.asset;
+    asset.version = std::move(tileset.asset.version);
+    asset.tilesetVersion = std::move(tileset.asset.tilesetVersion);
+    asset.extras = std::move(tileset.asset.extras);
+    asset.unknownProperties = std::move(tileset.asset.unknownProperties);
+
     metadata.extensions = std::move(tileset.extensions);
     metadata.extensionsRequired = std::move(tileset.extensionsRequired);
     metadata.extensionsUsed = std::move(tileset.extensionsUsed);

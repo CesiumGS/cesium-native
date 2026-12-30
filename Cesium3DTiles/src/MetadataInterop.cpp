@@ -284,12 +284,13 @@ MetadataInterop::convertMetadataEntity(
   return result;
 }
 
-CesiumTilesetJson::MetadataEntity MetadataInterop::convertMetadataEntity(
-    CesiumGltf::ExtensionExtStructuralMetadata&& metadataEntity) {
+CesiumTilesetJson::MetadataEntity
+MetadataInterop::convertExtensionExtStructuralMetadata(
+    CesiumGltf::ExtensionExtStructuralMetadata&& extension) {
   CesiumTilesetJson::MetadataEntity result;
-  result.classProperty = std::move(metadataEntity.classProperty);
-  result.properties = std::move(metadataEntity.properties);
-  mergeExtensibleObjectProperties(result, metadataEntity);
+  result.classProperty = std::move(extension.classProperty);
+  result.properties = std::move(extension.properties);
+  mergeExtensibleObjectProperties(result, extension);
   return result;
 }
 

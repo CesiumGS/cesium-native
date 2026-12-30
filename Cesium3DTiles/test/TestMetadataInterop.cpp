@@ -444,41 +444,39 @@ TEST_CASE("Test MetadataInterop") {
   }
 
   SUBCASE("convertMetadataEntity") {
-    SUBCASE("from 3D Tiles 1.1 to glTF") {
-      CesiumTilesetJson::MetadataEntity entity;
-      entity.classProperty = "tile";
-      entity.properties["name"] = JsonValue("myTile");
-      entity.properties["height"] = JsonValue(12.5);
-      entity.extras["key"] = "value";
+    CesiumTilesetJson::MetadataEntity entity;
+    entity.classProperty = "tile";
+    entity.properties["name"] = JsonValue("myTile");
+    entity.properties["height"] = JsonValue(12.5);
+    entity.extras["key"] = "value";
 
-      CesiumGltf::ExtensionExtStructuralMetadata result =
-          MetadataInterop::convertMetadataEntity(std::move(entity));
+    CesiumGltf::ExtensionExtStructuralMetadata result =
+        MetadataInterop::convertMetadataEntity(std::move(entity));
 
-      CHECK_EQ(result.classProperty, "tile");
-      REQUIRE_EQ(result.properties.size(), 2);
-      CHECK_EQ(result.properties.at("name").getString(), "myTile");
-      CHECK_EQ(result.properties.at("height").getSafeNumber<double>(), 12.5);
-      REQUIRE_EQ(result.extras.size(), 1);
-      CHECK_EQ(result.extras.at("key").getString(), "value");
-    }
+    CHECK_EQ(result.classProperty, "tile");
+    REQUIRE_EQ(result.properties.size(), 2);
+    CHECK_EQ(result.properties.at("name").getString(), "myTile");
+    CHECK_EQ(result.properties.at("height").getSafeNumber<double>(), 12.5);
+    REQUIRE_EQ(result.extras.size(), 1);
+    CHECK_EQ(result.extras.at("key").getString(), "value");
+  }
 
-    SUBCASE("from glTF to 3D Tiles 1.1") {
-      CesiumGltf::ExtensionExtStructuralMetadata entity;
-      entity.classProperty = "tile";
-      entity.properties["name"] = JsonValue("myTile");
-      entity.properties["height"] = JsonValue(12.5);
-      entity.extras["key"] = "value";
+  SUBCASE("convertExtensionExtStructuralMetadata") {
+    CesiumGltf::ExtensionExtStructuralMetadata extension;
+    extension.classProperty = "tile";
+    extension.properties["name"] = JsonValue("myTile");
+    extension.properties["height"] = JsonValue(12.5);
+    extension.extras["key"] = "value";
+    CesiumTilesetJson::MetadataEntity result =
+        MetadataInterop::convertExtensionExtStructuralMetadata(
+            std::move(extension));
 
-      CesiumTilesetJson::MetadataEntity result =
-          MetadataInterop::convertMetadataEntity(std::move(entity));
-
-      CHECK_EQ(result.classProperty, "tile");
-      REQUIRE_EQ(result.properties.size(), 2);
-      CHECK_EQ(result.properties.at("name").getString(), "myTile");
-      CHECK_EQ(result.properties.at("height").getSafeNumber<double>(), 12.5);
-      REQUIRE_EQ(result.extras.size(), 1);
-      CHECK_EQ(result.extras.at("key").getString(), "value");
-    }
+    CHECK_EQ(result.classProperty, "tile");
+    REQUIRE_EQ(result.properties.size(), 2);
+    CHECK_EQ(result.properties.at("name").getString(), "myTile");
+    CHECK_EQ(result.properties.at("height").getSafeNumber<double>(), 12.5);
+    REQUIRE_EQ(result.extras.size(), 1);
+    CHECK_EQ(result.extras.at("key").getString(), "value");
   }
 
   SUBCASE("convertGroupMetadata") {

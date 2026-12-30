@@ -209,12 +209,13 @@ public:
    * @brief Converts a @ref CesiumGltf::ExtensionExtStructuralMetadata to a @ref
    * CesiumTilesetJson::MetadataEntity.
    *
-   * @param metadataEntity The @ref CesiumGltf::ExtensionExtStructuralMetadata
+   * @param extension The @ref CesiumGltf::ExtensionExtStructuralMetadata
    * to convert.
-   * @returns The converted metadata entity.
+   * @returns The converted extension.
    */
-  static CesiumTilesetJson::MetadataEntity convertMetadataEntity(
-      CesiumGltf::ExtensionExtStructuralMetadata&& metadataEntity);
+  static CesiumTilesetJson::MetadataEntity
+  convertExtensionExtStructuralMetadata(
+      CesiumGltf::ExtensionExtStructuralMetadata&& extension);
 
   /**
    * @brief Converts a @ref CesiumTilesetJson::GroupMetadata to a @ref

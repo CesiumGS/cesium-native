@@ -28,8 +28,10 @@
 #include <CesiumGltf/Extension3dTilesImplicitTiling.h>
 #include <CesiumGltf/Extension3dTilesTilesetVoxels.h>
 #include <CesiumGltf/ExtensionExtGeospatialCrs.h>
+#include <CesiumGltf/ExtensionModel3dTilesLayers.h>
 #include <CesiumGltf/ExtensionModel3dTilesTileset.h>
 #include <CesiumGltf/ExtensionModelExtStructuralMetadata.h>
+#include <CesiumGltf/ExtensionNode3DTilesLayers.h>
 #include <CesiumGltf/ExtensionNode3dTilesTileset.h>
 #include <CesiumGltf/ExternalAsset.h>
 #include <CesiumGltf/File.h>
@@ -424,40 +426,36 @@ TilesetContentLoaderResult<TilesetGltfLoader> parseTilesetGltf(
 }
 
 void parseTilesetMetadata(
-    const std::shared_ptr<spdlog::logger>& /*pLogger*/,
-    const std::string& /*baseUrl*/,
     CesiumGltf::Model&& tilesetGltf,
     TileExternalContent& externalContent) {
   Cesium3DTiles::TilesetMetadata& metadata = externalContent.metadata;
 
-  // "Downgrade" to older format.
-  CesiumTilesetJson::Asset asset;
-  asset.extensions = std::move(tilesetGltf.asset.extensions);
+  Cesium3DTiles::Asset& asset = metadata.asset;
+  asset.version = tilesetGltf.asset.version; // TODO: should this be 2.0 for 3D
+                                             // Tiles 2.0? or 2.1 for glTF 2.1?
+  asset.copyright = std::move(tilesetGltf.asset.copyright);
+  asset.generator = std::move(tilesetGltf.asset.generator);
   asset.extras = std::move(tilesetGltf.extras);
   asset.unknownProperties = std::move(tilesetGltf.unknownProperties);
-  asset.version = tilesetGltf.asset.version;
-  if (tilesetGltf.asset.copyright) {
-    // For now include this as an extra.
-    asset.extras.emplace("copyright", *tilesetGltf.asset.copyright);
-  }
-  metadata.asset = asset;
 
   const auto* pTilesetExtension =
       tilesetGltf.getExtension<CesiumGltf::ExtensionModel3dTilesTileset>();
 
-  // The model must have had this extension to even get here.
+  // The model must have contained this extension to even get here.
   CESIUM_ASSERT(pTilesetExtension);
   metadata.geometricError = pTilesetExtension->geometricError;
 
-  if (const auto* pMetadataExtension =
+  if (auto* pMetadataExtension =
           tilesetGltf.getExtension<
               CesiumGltf::ExtensionModelExtStructuralMetadata>()) {
-    metadata.pSchema = pMetadataExtension->schema;
-    metadata.schemaUri = pMetadataExtension->schemaUri;
-    metadata.statistics = pMetadataExtension->statistics;
-    // Future TODO: rework TilesetMetadata to be less tied to the 3D
-    // Tiles 1.1 spec so the other properties from EXT_structural_metadata can
-    // be converted.
+    metadata.pSchema = std::move(pMetadataExtension->schema);
+    metadata.schemaUri = std::move(pMetadataExtension->schemaUri);
+    metadata.statistics = std::move(pMetadataExtension->statistics);
+  }
+
+  if (auto* pLayersExtension =
+          tilesetGltf.getExtension<CesiumGltf::ExtensionModel3dTilesLayers>()) {
+    metadata.layers = std::move(pLayersExtension->layers);
   }
 
   metadata.extensions = std::move(tilesetGltf.extensions);
@@ -494,8 +492,6 @@ TileLoadResult parseExternalTilesetInWorkerThread(
 
   // Populate the root tile with metadata
   parseTilesetMetadata(
-      pLogger,
-      tileUrl,
       std::move(tilesetGltf),
       externalContentInitializer.externalContent);
 
@@ -664,7 +660,7 @@ TilesetGltfLoader::createLoader(
       result.pRootTile->getContent().getExternalContent();
   CESIUM_ASSERT(pExternal);
   if (pExternal) {
-    parseTilesetMetadata(pLogger, gltfUrl, std::move(gltf), *pExternal);
+    parseTilesetMetadata(std::move(gltf), *pExternal);
   }
 
   std::vector<CesiumAsync::IAssetAccessor::THeader> requestHeaderVector(
