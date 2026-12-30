@@ -1,5 +1,11 @@
 # Change Log
 
+### ? - ?
+
+##### Fixes :wrench:
+
+- Fixed a bug in `GlobeRectangle::computeIntersection` that incorrectly returned `std::nullopt` when intersecting a rectangle that crosses the anti-meridian with a rectangle whose west edge is at -180 degrees.
+
 ### v0.68.0 - 2027-01-04
 
 ##### Additions :tada:

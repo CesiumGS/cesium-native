@@ -85,16 +85,29 @@ std::optional<GlobeRectangle> GlobeRectangle::computeIntersection(
     otherRectangleEast += CesiumUtility::Math::TwoPi;
   }
 
+  bool westShiftedFromNegativePi = false;
   if (rectangleEast < rectangleWest && otherRectangleWest < 0.0) {
+    westShiftedFromNegativePi =
+        otherRectangleWest == -CesiumUtility::Math::OnePi;
     otherRectangleWest += CesiumUtility::Math::TwoPi;
   } else if (otherRectangleEast < otherRectangleWest && rectangleWest < 0.0) {
+    westShiftedFromNegativePi = rectangleWest == -CesiumUtility::Math::OnePi;
     rectangleWest += CesiumUtility::Math::TwoPi;
   }
 
-  const double west = CesiumUtility::Math::negativePiToPi(
+  double west = CesiumUtility::Math::negativePiToPi(
       glm::max(rectangleWest, otherRectangleWest));
   const double east = CesiumUtility::Math::negativePiToPi(
       glm::min(rectangleEast, otherRectangleEast));
+
+  // A west edge of -180 degrees that was shifted by 2*PI to +180 degrees, with
+  // an east edge to its west, is really a west edge of -180 degrees. Without
+  // this, the intersection of a rectangle that crosses the anti-meridian with
+  // one that starts at -180 degrees would be wrongly reported as empty.
+  if (westShiftedFromNegativePi && west == CesiumUtility::Math::OnePi &&
+      east < west) {
+    west = -CesiumUtility::Math::OnePi;
+  }
 
   if ((this->_west < this->_east || other._west < other._east) &&
       east <= west) {
