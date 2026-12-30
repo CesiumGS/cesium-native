@@ -1,0 +1,55 @@
+name: PR Review Queue
+on:
+  # TEMPORARY: dry-run test from the feature branch. Remove before merging.
+  push:
+    branches: [feature/pr-review-queue]
+  schedule:
+    # US Eastern time, adjusted for daylight saving. GitHub may start runs a few minutes late.
+    - cron: "20 13 * * 1" # Monday 1:20 PM
+      timezone: "America/New_York"
+    - cron: "50 10 * * 2,3" # Tuesday and Wednesday 10:50 AM
+      timezone: "America/New_York"
+    - cron: "20 16 * * 4" # Thursday 4:20 PM
+      timezone: "America/New_York"
+    - cron: "20 10 * * 5" # Friday 10:20 AM
+      timezone: "America/New_York"
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Write to the project. Leave unchecked for a dry run.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-review-queue
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync PR review state
+    # Scheduled workflows are off in forks by default; this keeps it that way if one is enabled.
+    if: github.repository == 'CesiumGS/cesium-native'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the tool
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/pr-review-queue
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Sync PR review state to the project
+        shell: bash
+        working-directory: tools/pr-review-queue
+        env:
+          # Needs write access to the CesiumGS Native Runtimes project; see tools/pr-review-queue/README.md.
+          GH_TOKEN: ${{ secrets.PR_REVIEW_QUEUE_TOKEN }}
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+        run: |
+          args=(--team native)
+          if [ "$APPLY" = "true" ]; then args+=(--apply); fi
+          node src/board-sync.mjs "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
