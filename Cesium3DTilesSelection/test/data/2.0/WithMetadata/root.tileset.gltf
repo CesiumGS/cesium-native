@@ -122,24 +122,24 @@
   ],
   "files": [
     {
-      "uri": "parent.gltf",
-      "mimeType": "model/gltf+json"
+      "uri": "parent.glb",
+      "mimeType": "model/gltf-binary"
     },
     {
-      "uri": "ll.gltf",
-      "mimeType": "model/gltf+json"
+      "uri": "ll.glb",
+      "mimeType": "model/gltf-binary"
     },
     {
-      "uri": "lr.gltf",
-      "mimeType": "model/gltf+json"
+      "uri": "lr.glb",
+      "mimeType": "model/gltf-binary"
     },
     {
-      "uri": "ur.gltf",
-      "mimeType": "model/gltf+json"
+      "uri": "ur.glb",
+      "mimeType": "model/gltf-binary"
     },
     {
-      "uri": "ul.gltf",
-      "mimeType": "model/gltf+json"
+      "uri": "ul.glb",
+      "mimeType": "model/gltf-binary"
     },
     {
       "uri": "external.tileset.gltf",

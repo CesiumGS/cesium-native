@@ -1,5 +1,6 @@
 #include "SimplePrepareRendererResource.h"
 #include "TilesetLoaderTestUtility.h"
+#include "TilesetSelectionTestUtility.h"
 
 #include <Cesium3DTilesSelection/Tile.h>
 #include <Cesium3DTilesSelection/TileContent.h>
@@ -14,7 +15,6 @@
 #include <CesiumAsync/Promise.h>
 #include <CesiumGeospatial/BoundingRegion.h>
 #include <CesiumGeospatial/Cartographic.h>
-#include <CesiumGeospatial/Ellipsoid.h>
 #include <CesiumGeospatial/GlobeRectangle.h>
 #include <CesiumGeospatial/S2CellBoundingVolume.h>
 #include <CesiumNativeTests/SimpleAssetAccessor.h>
@@ -24,7 +24,6 @@
 #include <CesiumNativeTests/readFile.h>
 #include <CesiumTilesetJson/GroupMetadata.h>
 #include <CesiumTilesetJson/Schema.h>
-#include <CesiumUtility/Math.h>
 
 #include <doctest/doctest.h>
 #include <glm/exponential.hpp>
@@ -55,116 +54,104 @@ using namespace CesiumNativeTests;
 
 namespace {
 auto testDataPath =
-    std::filesystem::path(Cesium3DTilesSelection_TEST_DATA_DIR) / "1.1" /
-    "Groups";
-} // namespace
+    std::filesystem::path(Cesium3DTilesSelection_TEST_DATA_DIR) / "1.1";
+
+class FixedDepthDelegate
+    : public Cesium3DTilesSelection::ViewStateMeasureDelegate {
+public:
+  FixedDepthDelegate(uint32_t depthLimit)
+      : _depthErrorMeasure(std::exp2(-int32_t(depthLimit))) {}
+
+  double
+  computeSelectionMeasure(const ViewState&, const Tile&, double, uint32_t depth)
+      const override {
+    return std::exp2(-int32_t(depth));
+  }
+
+  double getDepthErrorMeasure() const { return this->_depthErrorMeasure; }
+
+private:
+  double _depthErrorMeasure;
+};
 
 class GroupSelectorDelegate : public ViewStateVisibilityDelegate {
 public:
-  GroupSelectorDelegate(int64_t group_) : group(group_) {}
+  GroupSelectorDelegate(int64_t group) : _group(group) {}
 
   bool isContentVisible(const ViewState&, const Tile& tile) const override {
-    return !tile.getGroup() || *tile.getGroup() == group;
+    return !tile.getGroup() || *tile.getGroup() == _group;
   }
 
-  int64_t group;
+private:
+  int64_t _group;
 };
 
-namespace {
-bool doesTileMeetSSE(
-    const ViewState& viewState,
-    const Tile& tile,
-    const Tileset& tileset) {
-  double distance = glm::sqrt(viewState.computeDistanceSquaredToBoundingVolume(
-      tile.getBoundingVolume()));
-  double sse =
-      viewState.computeScreenSpaceError(tile.getGeometricError(), distance);
-  return sse < tileset.getOptions().maximumScreenSpaceError;
-}
-
-void initializeTileset(Tileset& tileset, int64_t group = -1) {
-  // create a random view state so that we can able to load the tileset first
-  const Ellipsoid& ellipsoid = Ellipsoid::WGS84;
-  Cartographic viewPositionCartographic{
-      Math::degreesToRadians(118.0),
-      Math::degreesToRadians(32.0),
-      200.0};
-  Cartographic viewFocusCartographic{
-      viewPositionCartographic.longitude + Math::degreesToRadians(0.5),
-      viewPositionCartographic.latitude + Math::degreesToRadians(0.5),
-      0.0};
-  glm::dvec3 viewPosition =
-      ellipsoid.cartographicToCartesian(viewPositionCartographic);
-  glm::dvec3 viewFocus =
-      ellipsoid.cartographicToCartesian(viewFocusCartographic);
-  glm::dvec3 viewUp{0.0, 0.0, 1.0};
-  glm::dvec2 viewPortSize{500.0, 500.0};
-  double aspectRatio = viewPortSize.x / viewPortSize.y;
-  double horizontalFieldOfView = Math::degreesToRadians(60.0);
-  double verticalFieldOfView =
-      std::atan(std::tan(horizontalFieldOfView * 0.5) / aspectRatio) * 2.0;
-  ViewState viewState = ViewState(
-      viewPosition,
-      glm::normalize(viewFocus - viewPosition),
-      viewUp,
-      viewPortSize,
-      horizontalFieldOfView,
-      verticalFieldOfView,
-      Ellipsoid::WGS84);
-  if (group >= 0) {
-    auto pLayerDelegate = std::make_shared<GroupSelectorDelegate>(group);
-    viewState.setVisibilityDelegate(pLayerDelegate);
-  }
-  tileset.getExternals().asyncSystem.dispatchMainThreadTasks();
-  tileset.updateViewGroup(tileset.getDefaultViewGroup(), {viewState});
-  tileset.getExternals().asyncSystem.dispatchMainThreadTasks();
-  tileset.loadTiles();
-}
-
-ViewState zoomToTile(const Tile& tile, int64_t group) {
-  const BoundingRegion* pRegion =
-      std::get_if<BoundingRegion>(&tile.getBoundingVolume());
-  REQUIRE(pRegion != nullptr);
-
-  const GlobeRectangle& rectangle = pRegion->getRectangle();
-  double maxHeight = pRegion->getMaximumHeight();
-  Cartographic center = rectangle.computeCenter();
-  Cartographic corner = rectangle.getNorthwest();
-  corner.height = maxHeight;
-
-  const Ellipsoid& ellipsoid = Ellipsoid::WGS84;
-  glm::dvec3 viewPosition = ellipsoid.cartographicToCartesian(corner);
-  glm::dvec3 viewFocus = ellipsoid.cartographicToCartesian(center);
-  glm::dvec3 viewUp{0.0, 0.0, 1.0};
-  glm::dvec2 viewPortSize{500.0, 500.0};
-  double aspectRatio = viewPortSize.x / viewPortSize.y;
-  double horizontalFieldOfView = Math::degreesToRadians(60.0);
-  double verticalFieldOfView =
-      std::atan(std::tan(horizontalFieldOfView * 0.5) / aspectRatio) * 2.0;
-  ViewState result{
-      viewPosition,
-      glm::normalize(viewFocus - viewPosition),
-      viewUp,
-      viewPortSize,
-      horizontalFieldOfView,
-      verticalFieldOfView,
-      Ellipsoid::WGS84};
-  if (group >= 0) {
-    auto pLayerDelegate = std::make_shared<GroupSelectorDelegate>(group);
-    result.setVisibilityDelegate(pLayerDelegate);
-  }
-  return result;
-}
-
-ViewState zoomToTileset(const Tileset& tileset, int64_t group = -1) {
-  const Tile* pRoot = tileset.getRootTile();
-  REQUIRE(pRoot != nullptr);
-
-  return zoomToTile(*pRoot, group);
+void attachGroupDelegateToViewState(ViewState& viewState, int64_t group) {
+  viewState.setVisibilityDelegate(
+      std::make_shared<GroupSelectorDelegate>(group));
 }
 } // namespace
 
+TEST_CASE("Test view state measure delegate") {
+  std::filesystem::path path = testDataPath / "AdditiveThreeLevels";
+  std::vector<std::string> files{"tileset.json", "content.b3dm"};
+
+  std::shared_ptr<SimpleAssetAccessor> mockAssetAccessor =
+      std::make_shared<SimpleAssetAccessor>(
+          createMockCompletedRequests(path, files));
+  TilesetExternals tilesetExternals{
+      mockAssetAccessor,
+      std::make_shared<SimplePrepareRendererResource>(),
+      AsyncSystem(std::make_shared<SimpleTaskProcessor>()),
+      nullptr};
+
+  // Load until complete
+  BoundingRegion viewStateRegion(
+      GlobeRectangle(-1.4, .7, -1.2, .5),
+      0.0,
+      100.0,
+      Ellipsoid::WGS84);
+  auto loadTiles = [&](Tileset& tileset, ViewState& viewState) {
+    ViewUpdateResult updateResult;
+    do {
+      updateResult =
+          tileset.updateViewGroup(tileset.getDefaultViewGroup(), {viewState});
+      tilesetExternals.asyncSystem.dispatchMainThreadTasks();
+      tileset.loadTiles();
+    } while (tileset.getNumberOfTilesLoaded() == 0 ||
+             tileset.computeLoadProgress() < 100.0f);
+    return updateResult;
+  };
+  {
+    // create tileset and call updateView() to give it a chance to load
+    auto pFixedDepthDelegate = std::make_shared<FixedDepthDelegate>(0);
+    TilesetOptions options{};
+    options.maximumScreenSpaceError =
+        pFixedDepthDelegate->getDepthErrorMeasure();
+
+    Tileset tileset(tilesetExternals, "tileset.json", options);
+    // create tileset and call updateView() to give it a chance to load
+    initializeTileset(tileset, createRandomViewState());
+    ViewState viewState{viewStateRegion, pFixedDepthDelegate};
+    ViewUpdateResult updateResult = loadTiles(tileset, viewState);
+    CHECK_EQ(updateResult.tilesToRenderThisFrame.size(), 2);
+  }
+  {
+    // create tileset and call updateView() to give it a chance to load
+    auto pFixedDepthDelegate = std::make_shared<FixedDepthDelegate>(1);
+    TilesetOptions options{};
+    options.maximumScreenSpaceError =
+        pFixedDepthDelegate->getDepthErrorMeasure();
+    Tileset tileset(tilesetExternals, "tileset.json", options);
+    initializeTileset(tileset, createRandomViewState());
+    ViewState viewState{viewStateRegion, pFixedDepthDelegate};
+    ViewUpdateResult updateResult = loadTiles(tileset, viewState);
+    CHECK_EQ(updateResult.tilesToRenderThisFrame.size(), 3);
+  }
+}
+
 TEST_CASE("Test additive refinement with groups sanity check") {
+  std::filesystem::path path = testDataPath / "Groups";
   std::vector<std::string> files{
       "tileset-nogroup.json",
       "tileset2.json",
@@ -177,7 +164,7 @@ TEST_CASE("Test additive refinement with groups sanity check") {
 
   std::shared_ptr<SimpleAssetAccessor> mockAssetAccessor =
       std::make_shared<SimpleAssetAccessor>(
-          createMockCompletedRequests(testDataPath, files));
+          createMockCompletedRequests(path, files));
   TilesetExternals tilesetExternals{
       mockAssetAccessor,
       std::make_shared<SimplePrepareRendererResource>(),
@@ -186,7 +173,7 @@ TEST_CASE("Test additive refinement with groups sanity check") {
 
   // create tileset and call updateView() to give it a chance to load
   Tileset tileset(tilesetExternals, "tileset-nogroup.json");
-  initializeTileset(tileset);
+  initializeTileset(tileset, createRandomViewState());
 
   // root is external tileset. Since its content is loading, we won't know if it
   // has children or not
@@ -327,6 +314,7 @@ TEST_CASE("Test additive refinement with groups sanity check") {
 }
 
 TEST_CASE("Test additive refinement with groups") {
+  std::filesystem::path path = testDataPath / "Groups";
   std::vector<std::string> files{
       "tileset.json",
       "tileset2.json",
@@ -339,7 +327,7 @@ TEST_CASE("Test additive refinement with groups") {
 
   std::shared_ptr<SimpleAssetAccessor> mockAssetAccessor =
       std::make_shared<SimpleAssetAccessor>(
-          createMockCompletedRequests(testDataPath, files));
+          createMockCompletedRequests(path, files));
   TilesetExternals tilesetExternals{
       mockAssetAccessor,
       std::make_shared<SimplePrepareRendererResource>(),
@@ -348,7 +336,9 @@ TEST_CASE("Test additive refinement with groups") {
 
   // create tileset and call updateView() to give it a chance to load
   Tileset tileset(tilesetExternals, "tileset.json");
-  initializeTileset(tileset, 1);
+  ViewState viewState = createRandomViewState();
+  attachGroupDelegateToViewState(viewState, 1);
+  initializeTileset(tileset, viewState);
 
   // root is external tileset. Since its content is loading, we won't know if it
   // has children or not
@@ -366,7 +356,8 @@ TEST_CASE("Test additive refinement with groups") {
 
   // First, test that the single tile will load.
   SUBCASE("Load tile in group 0") {
-    ViewState viewState = zoomToTileset(tileset, 0);
+    viewState = zoomToTileset(tileset);
+    attachGroupDelegateToViewState(viewState, 0);
     {
       tilesetExternals.asyncSystem.dispatchMainThreadTasks();
       ViewUpdateResult result =
@@ -384,7 +375,8 @@ TEST_CASE("Test additive refinement with groups") {
   CHECK(pRoot->getChildren().size() == 0);
 
   SUBCASE("Load external tilesets in group 1") {
-    ViewState viewState = zoomToTileset(tileset, 1);
+    viewState = zoomToTileset(tileset);
+    attachGroupDelegateToViewState(viewState, 1);
 
     {
       tilesetExternals.asyncSystem.dispatchMainThreadTasks();

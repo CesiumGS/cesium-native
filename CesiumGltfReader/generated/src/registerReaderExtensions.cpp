@@ -68,6 +68,7 @@
 #include <CesiumGltf/ExtensionKhrImplicitShapesShape.h>
 #include <CesiumGltf/ExtensionModel3dTilesTileset.h>
 #include <CesiumGltf/FeatureIdTexture.h>
+#include <CesiumGltf/Layer.h>
 #include <CesiumGltf/Material.h>
 #include <CesiumGltf/MaterialNormalTextureInfo.h>
 #include <CesiumGltf/MaterialOcclusionTextureInfo.h>
@@ -220,6 +221,9 @@ void registerReaderExtensions(CesiumJsonReader::JsonReaderOptions& options) {
   options.registerExtension<
       CesiumGltf::Content,
       Extension3dTilesHorizonOcclusionPointJsonHandler>();
+  options.registerExtension<
+      CesiumGltf::Layer,
+      ExtensionExtStructuralMetadataJsonHandler>();
   options.registerExtension<
       CesiumGltf::ExtensionExtVoxels,
       ExtensionExtVoxelsExtStructuralMetadataJsonHandler>();

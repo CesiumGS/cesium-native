@@ -1,5 +1,6 @@
 #include "SimplePrepareRendererResource.h"
 #include "TilesetLoaderTestUtility.h"
+#include "TilesetSelectionTestUtility.h"
 
 #include <Cesium3DTiles/MetadataQuery.h>
 #include <Cesium3DTiles/TilesetMetadata.h>
@@ -60,102 +61,9 @@ auto version1Dot1TestDataPath =
     std::filesystem::path(Cesium3DTilesSelection_TEST_DATA_DIR) / "1.1";
 auto version2Dot0TestDataPath =
     std::filesystem::path(Cesium3DTilesSelection_TEST_DATA_DIR) / "2.0";
-
-bool doesTileMeetSSE(
-    const ViewState& viewState,
-    const Tile& tile,
-    const Tileset& tileset) {
-  double distance = glm::sqrt(viewState.computeDistanceSquaredToBoundingVolume(
-      tile.getBoundingVolume()));
-  double sse =
-      viewState.computeScreenSpaceError(tile.getGeometricError(), distance);
-  return sse < tileset.getOptions().maximumScreenSpaceError;
-}
-
-void initializeTileset(Tileset& tileset) {
-  // create a random view state so that we can able to load the tileset first
-  const Ellipsoid& ellipsoid = Ellipsoid::WGS84;
-  Cartographic viewPositionCartographic{
-      Math::degreesToRadians(118.0),
-      Math::degreesToRadians(32.0),
-      200.0};
-  Cartographic viewFocusCartographic{
-      viewPositionCartographic.longitude + Math::degreesToRadians(0.5),
-      viewPositionCartographic.latitude + Math::degreesToRadians(0.5),
-      0.0};
-  glm::dvec3 viewPosition =
-      ellipsoid.cartographicToCartesian(viewPositionCartographic);
-  glm::dvec3 viewFocus =
-      ellipsoid.cartographicToCartesian(viewFocusCartographic);
-  glm::dvec3 viewUp{0.0, 0.0, 1.0};
-  glm::dvec2 viewPortSize{500.0, 500.0};
-  double aspectRatio = viewPortSize.x / viewPortSize.y;
-  double horizontalFieldOfView = Math::degreesToRadians(60.0);
-  double verticalFieldOfView =
-      std::atan(std::tan(horizontalFieldOfView * 0.5) / aspectRatio) * 2.0;
-  ViewState viewState = ViewState(
-      viewPosition,
-      glm::normalize(viewFocus - viewPosition),
-      viewUp,
-      viewPortSize,
-      horizontalFieldOfView,
-      verticalFieldOfView,
-      Ellipsoid::WGS84);
-  tileset.getExternals().asyncSystem.dispatchMainThreadTasks();
-  tileset.updateViewGroup(tileset.getDefaultViewGroup(), {viewState});
-  tileset.getExternals().asyncSystem.dispatchMainThreadTasks();
-  tileset.loadTiles();
-}
-
-ViewState zoomToTile(const Tile& tile) {
-  const BoundingRegion* region =
-      std::get_if<BoundingRegion>(&tile.getBoundingVolume());
-  REQUIRE(region != nullptr);
-
-  const GlobeRectangle& rectangle = region->getRectangle();
-  double maxHeight = region->getMaximumHeight();
-  Cartographic center = rectangle.computeCenter();
-  Cartographic corner = rectangle.getNorthwest();
-  corner.height = maxHeight;
-
-  const Ellipsoid& ellipsoid = Ellipsoid::WGS84;
-  glm::dvec3 viewPosition = ellipsoid.cartographicToCartesian(corner);
-  glm::dvec3 viewFocus = ellipsoid.cartographicToCartesian(center);
-  glm::dvec3 viewUp{0.0, 0.0, 1.0};
-  glm::dvec2 viewPortSize{500.0, 500.0};
-  double aspectRatio = viewPortSize.x / viewPortSize.y;
-  double horizontalFieldOfView = Math::degreesToRadians(60.0);
-  double verticalFieldOfView =
-      std::atan(std::tan(horizontalFieldOfView * 0.5) / aspectRatio) * 2.0;
-  return ViewState(
-      viewPosition,
-      glm::normalize(viewFocus - viewPosition),
-      viewUp,
-      viewPortSize,
-      horizontalFieldOfView,
-      verticalFieldOfView,
-      Ellipsoid::WGS84);
-}
-
-ViewState zoomToTileset(const Tileset& tileset) {
-  const Tile* root = tileset.getRootTile();
-  REQUIRE(root != nullptr);
-
-  return zoomToTile(*root);
-}
-
 } // namespace
 
 TEST_CASE("Renders tileset with REPLACE refinement") {
-  // initialize REPLACE tileset
-  //
-  //			 parent
-  //
-  // ll		lr		ul		ur
-  //
-  // ll_ll
-  //
-
   auto renderWithReplaceRefinementTest = [](const std::filesystem::path& path,
                                             const std::vector<std::string>&
                                                 files) {
@@ -172,18 +80,18 @@ TEST_CASE("Renders tileset with REPLACE refinement") {
 
     // create tileset and call updateView() to give it a chance to load
     Tileset tileset(tilesetExternals, files[0]);
-    initializeTileset(tileset);
+    initializeTileset(tileset, createRandomViewState());
 
     // check the tiles status
     const Tile* pTilesetJson = tileset.getRootTile();
     REQUIRE(pTilesetJson);
-    REQUIRE(pTilesetJson->getChildren().size() == 1);
+    REQUIRE_EQ(pTilesetJson->getChildren().size(), 1);
 
     const Tile* root = &pTilesetJson->getChildren()[0];
 
-    REQUIRE(root->getState() == TileLoadState::ContentLoading);
+    REQUIRE_EQ(root->getState(), TileLoadState::ContentLoading);
     for (const auto& child : root->getChildren()) {
-      REQUIRE(child.getState() == TileLoadState::Unloaded);
+      REQUIRE_EQ(child.getState(), TileLoadState::Unloaded);
     }
 
     SUBCASE("No refinement happen when tile meet SSE") {
@@ -213,27 +121,27 @@ TEST_CASE("Renders tileset with REPLACE refinement") {
         tileset.loadTiles();
 
         // Check tile state. Ensure root meet sse
-        REQUIRE(root->getState() == TileLoadState::Done);
+        REQUIRE_EQ(root->getState(), TileLoadState::Done);
         REQUIRE(doesTileMeetSSE(zoomOutViewState, *root, tileset));
         for (const auto& child : root->getChildren()) {
-          REQUIRE(child.getState() == TileLoadState::Unloaded);
+          REQUIRE_EQ(child.getState(), TileLoadState::Unloaded);
         }
 
         // check result
-        REQUIRE(result.tilesToRenderThisFrame.size() == 1);
-        REQUIRE(result.tilesToRenderThisFrame.front() == root);
+        REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 1);
+        REQUIRE_EQ(result.tilesToRenderThisFrame.front(), root);
 
-        REQUIRE(result.tilesFadingOut.size() == 0);
+        REQUIRE_EQ(result.tilesFadingOut.size(), 0);
 
-        REQUIRE(result.tilesVisited == 2);
-        REQUIRE(result.workerThreadTileLoadQueueLength == 0);
-        REQUIRE(result.mainThreadTileLoadQueueLength == 0);
-        REQUIRE(result.tilesCulled == 0);
-        REQUIRE(result.culledTilesVisited == 0);
+        REQUIRE_EQ(result.tilesVisited, 2);
+        REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 0);
+        REQUIRE_EQ(result.mainThreadTileLoadQueueLength, 0);
+        REQUIRE_EQ(result.tilesCulled, 0);
+        REQUIRE_EQ(result.culledTilesVisited, 0);
 
         // check children state are still unloaded
         for (const auto& child : root->getChildren()) {
-          REQUIRE(child.getState() == TileLoadState::Unloaded);
+          REQUIRE_EQ(child.getState(), TileLoadState::Unloaded);
         }
       }
     }
@@ -278,23 +186,23 @@ TEST_CASE("Renders tileset with REPLACE refinement") {
 
         // Check tile state. Ensure root doesn't meet sse, but children does.
         // Children begin loading as well
-        REQUIRE(root->getState() == TileLoadState::Done);
-        REQUIRE(!doesTileMeetSSE(viewState, *root, tileset));
+        REQUIRE_EQ(root->getState(), TileLoadState::Done);
+        REQUIRE_FALSE(doesTileMeetSSE(viewState, *root, tileset));
         for (const auto& child : root->getChildren()) {
-          REQUIRE(child.getState() == TileLoadState::ContentLoading);
+          REQUIRE_EQ(child.getState(), TileLoadState::ContentLoading);
           REQUIRE(doesTileMeetSSE(viewState, child, tileset));
         }
 
         // check result
-        REQUIRE(result.tilesToRenderThisFrame.size() == 1);
-        REQUIRE(result.tilesToRenderThisFrame.front() == root);
+        REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 1);
+        REQUIRE_EQ(result.tilesToRenderThisFrame.front(), root);
 
-        REQUIRE(result.tilesFadingOut.size() == 0);
+        REQUIRE_EQ(result.tilesFadingOut.size(), 0);
 
-        REQUIRE(result.tilesVisited == 6);
-        REQUIRE(result.workerThreadTileLoadQueueLength == 4);
-        REQUIRE(result.tilesCulled == 0);
-        REQUIRE(result.culledTilesVisited == 0);
+        REQUIRE_EQ(result.tilesVisited, 6);
+        REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 4);
+        REQUIRE_EQ(result.tilesCulled, 0);
+        REQUIRE_EQ(result.culledTilesVisited, 0);
       }
 
       // 2nd frame. Because children receive failed response, so they will be
@@ -307,22 +215,22 @@ TEST_CASE("Renders tileset with REPLACE refinement") {
         tileset.loadTiles();
 
         // Check tile state. Ensure root doesn't meet sse, but children does
-        REQUIRE(root->getState() == TileLoadState::Done);
-        REQUIRE(!doesTileMeetSSE(viewState, *root, tileset));
+        REQUIRE_EQ(root->getState(), TileLoadState::Done);
+        REQUIRE_FALSE(doesTileMeetSSE(viewState, *root, tileset));
         for (const auto& child : root->getChildren()) {
-          REQUIRE(child.getState() == TileLoadState::Failed);
+          REQUIRE_EQ(child.getState(), TileLoadState::Failed);
           REQUIRE(doesTileMeetSSE(viewState, child, tileset));
         }
 
         // check result
-        REQUIRE(result.tilesToRenderThisFrame.size() == 4);
+        REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 4);
 
-        REQUIRE(result.tilesFadingOut.size() == 1);
+        REQUIRE_EQ(result.tilesFadingOut.size(), 1);
 
-        REQUIRE(result.tilesVisited == 6);
-        REQUIRE(result.workerThreadTileLoadQueueLength == 0);
-        REQUIRE(result.tilesCulled == 0);
-        REQUIRE(result.culledTilesVisited == 0);
+        REQUIRE_EQ(result.tilesVisited, 6);
+        REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 0);
+        REQUIRE_EQ(result.tilesCulled, 0);
+        REQUIRE_EQ(result.culledTilesVisited, 0);
       }
     }
 
@@ -355,29 +263,29 @@ TEST_CASE("Renders tileset with REPLACE refinement") {
         tileset.loadTiles();
 
         // check tiles status. All the children should have loading status
-        REQUIRE(root->getState() == TileLoadState::Done);
-        REQUIRE(!doesTileMeetSSE(zoomInViewState, *root, tileset));
+        REQUIRE_EQ(root->getState(), TileLoadState::Done);
+        REQUIRE_FALSE(doesTileMeetSSE(zoomInViewState, *root, tileset));
         for (const auto& child : root->getChildren()) {
-          REQUIRE(child.getState() == TileLoadState::ContentLoading);
+          REQUIRE_EQ(child.getState(), TileLoadState::ContentLoading);
         }
 
         const Tile& ll = root->getChildren().front();
-        REQUIRE(!doesTileMeetSSE(zoomInViewState, ll, tileset));
+        REQUIRE_FALSE(doesTileMeetSSE(zoomInViewState, ll, tileset));
 
         const Tile& ll_ll = ll.getChildren().front();
-        REQUIRE(ll_ll.getState() == TileLoadState::ContentLoading);
+        REQUIRE_EQ(ll_ll.getState(), TileLoadState::ContentLoading);
         REQUIRE(doesTileMeetSSE(zoomInViewState, ll_ll, tileset));
 
         // check result
-        REQUIRE(result.tilesToRenderThisFrame.size() == 1);
-        REQUIRE(result.tilesToRenderThisFrame.front() == root);
+        REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 1);
+        REQUIRE_EQ(result.tilesToRenderThisFrame.front(), root);
 
-        REQUIRE(result.tilesFadingOut.size() == 0);
+        REQUIRE_EQ(result.tilesFadingOut.size(), 0);
 
-        REQUIRE(result.tilesVisited == 7);
-        REQUIRE(result.workerThreadTileLoadQueueLength == 5);
-        REQUIRE(result.tilesCulled == 0);
-        REQUIRE(result.culledTilesVisited == 0);
+        REQUIRE_EQ(result.tilesVisited, 7);
+        REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 5);
+        REQUIRE_EQ(result.tilesCulled, 0);
+        REQUIRE_EQ(result.culledTilesVisited, 0);
       }
 
       // 2nd frame. All the children finish loading, so they are ready to be
@@ -391,40 +299,40 @@ TEST_CASE("Renders tileset with REPLACE refinement") {
         tileset.loadTiles();
 
         // check tiles status. All the children should have loading status
-        REQUIRE(root->getState() == TileLoadState::Done);
-        REQUIRE(!doesTileMeetSSE(zoomInViewState, *root, tileset));
+        REQUIRE_EQ(root->getState(), TileLoadState::Done);
+        REQUIRE_FALSE(doesTileMeetSSE(zoomInViewState, *root, tileset));
 
         // the first child of root isn't rendered because it doesn't meet sse.
         // It will be refined to its child which is ready to be rendered
         const Tile& ll = root->getChildren().front();
-        REQUIRE(ll.getState() == TileLoadState::Failed);
-        REQUIRE(!doesTileMeetSSE(zoomInViewState, ll, tileset));
+        REQUIRE_EQ(ll.getState(), TileLoadState::Failed);
+        REQUIRE_FALSE(doesTileMeetSSE(zoomInViewState, ll, tileset));
 
         const Tile& ll_ll = ll.getChildren().front();
-        REQUIRE(ll_ll.getState() == TileLoadState::Done);
+        REQUIRE_EQ(ll_ll.getState(), TileLoadState::Done);
         REQUIRE(doesTileMeetSSE(zoomInViewState, ll_ll, tileset));
 
         // the rest of the root's children are ready to be rendered since they
         // all meet sse
         for (size_t i = 1; i < root->getChildren().size(); ++i) {
           const Tile& child = root->getChildren()[i];
-          REQUIRE(child.getState() == TileLoadState::Done);
+          REQUIRE_EQ(child.getState(), TileLoadState::Done);
           REQUIRE(doesTileMeetSSE(zoomInViewState, child, tileset));
         }
 
         // check result
-        REQUIRE(result.tilesToRenderThisFrame.size() == 4);
-        REQUIRE(result.tilesToRenderThisFrame[0] == &ll_ll);
-        REQUIRE(result.tilesToRenderThisFrame[1] == &root->getChildren()[1]);
-        REQUIRE(result.tilesToRenderThisFrame[2] == &root->getChildren()[2]);
-        REQUIRE(result.tilesToRenderThisFrame[3] == &root->getChildren()[3]);
+        REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 4);
+        REQUIRE_EQ(result.tilesToRenderThisFrame[0], &ll_ll);
+        REQUIRE_EQ(result.tilesToRenderThisFrame[1], &root->getChildren()[1]);
+        REQUIRE_EQ(result.tilesToRenderThisFrame[2], &root->getChildren()[2]);
+        REQUIRE_EQ(result.tilesToRenderThisFrame[3], &root->getChildren()[3]);
 
-        REQUIRE(result.tilesFadingOut.size() == 1);
+        REQUIRE_EQ(result.tilesFadingOut.size(), 1);
 
-        REQUIRE(result.tilesVisited == 7);
-        REQUIRE(result.workerThreadTileLoadQueueLength == 0);
-        REQUIRE(result.tilesCulled == 0);
-        REQUIRE(result.culledTilesVisited == 0);
+        REQUIRE_EQ(result.tilesVisited, 7);
+        REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 0);
+        REQUIRE_EQ(result.tilesCulled, 0);
+        REQUIRE_EQ(result.culledTilesVisited, 0);
       }
 
       // 3d frame. Zoom out the camera so that ll.b3dm tile will meet sse.
@@ -450,40 +358,40 @@ TEST_CASE("Renders tileset with REPLACE refinement") {
         tileset.loadTiles();
 
         // check tiles status. All the children should have loading status
-        REQUIRE(root->getState() == TileLoadState::Done);
-        REQUIRE(!doesTileMeetSSE(zoomOutViewState, *root, tileset));
+        REQUIRE_EQ(root->getState(), TileLoadState::Done);
+        REQUIRE_FALSE(doesTileMeetSSE(zoomOutViewState, *root, tileset));
 
         // The first child of root isn't rendered because it is failed to load
         // even though it meets sse. We will still render it even it's just an
         // empty hole
         const Tile& ll = root->getChildren().front();
-        REQUIRE(ll.getState() == TileLoadState::Failed);
+        REQUIRE_EQ(ll.getState(), TileLoadState::Failed);
         REQUIRE(doesTileMeetSSE(zoomOutViewState, ll, tileset));
 
         const Tile& ll_ll = ll.getChildren().front();
-        REQUIRE(ll_ll.getState() == TileLoadState::Done);
+        REQUIRE_EQ(ll_ll.getState(), TileLoadState::Done);
 
         // the rest of the root's children are ready to be rendered since they
         // all meet sse
         for (size_t i = 1; i < root->getChildren().size(); ++i) {
           const Tile& child = root->getChildren()[i];
-          REQUIRE(child.getState() == TileLoadState::Done);
+          REQUIRE_EQ(child.getState(), TileLoadState::Done);
           REQUIRE(doesTileMeetSSE(zoomOutViewState, child, tileset));
         }
 
         // check result
-        REQUIRE(result.tilesToRenderThisFrame.size() == 4);
-        REQUIRE(result.tilesToRenderThisFrame[0] == &ll);
-        REQUIRE(result.tilesToRenderThisFrame[1] == &root->getChildren()[1]);
-        REQUIRE(result.tilesToRenderThisFrame[2] == &root->getChildren()[2]);
-        REQUIRE(result.tilesToRenderThisFrame[3] == &root->getChildren()[3]);
+        REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 4);
+        REQUIRE_EQ(result.tilesToRenderThisFrame[0], &ll);
+        REQUIRE_EQ(result.tilesToRenderThisFrame[1], &root->getChildren()[1]);
+        REQUIRE_EQ(result.tilesToRenderThisFrame[2], &root->getChildren()[2]);
+        REQUIRE_EQ(result.tilesToRenderThisFrame[3], &root->getChildren()[3]);
 
-        REQUIRE(result.tilesFadingOut.size() == 1);
+        REQUIRE_EQ(result.tilesFadingOut.size(), 1);
 
-        REQUIRE(result.tilesVisited == 6);
-        REQUIRE(result.workerThreadTileLoadQueueLength == 0);
-        REQUIRE(result.tilesCulled == 0);
-        REQUIRE(result.culledTilesVisited == 0);
+        REQUIRE_EQ(result.tilesVisited, 6);
+        REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 0);
+        REQUIRE_EQ(result.tilesCulled, 0);
+        REQUIRE_EQ(result.culledTilesVisited, 0);
       }
     }
 
@@ -501,23 +409,23 @@ TEST_CASE("Renders tileset with REPLACE refinement") {
         tileset.loadTiles();
 
         // Check tile state. Ensure root doesn't meet sse, but children does
-        REQUIRE(root->getState() == TileLoadState::Done);
-        REQUIRE(!doesTileMeetSSE(viewState, *root, tileset));
+        REQUIRE_EQ(root->getState(), TileLoadState::Done);
+        REQUIRE_FALSE(doesTileMeetSSE(viewState, *root, tileset));
         for (const auto& child : root->getChildren()) {
-          REQUIRE(child.getState() == TileLoadState::ContentLoading);
+          REQUIRE_EQ(child.getState(), TileLoadState::ContentLoading);
           REQUIRE(doesTileMeetSSE(viewState, child, tileset));
         }
 
         // check result
-        REQUIRE(result.tilesToRenderThisFrame.size() == 1);
-        REQUIRE(result.tilesToRenderThisFrame.front() == root);
+        REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 1);
+        REQUIRE_EQ(result.tilesToRenderThisFrame.front(), root);
 
-        REQUIRE(result.tilesFadingOut.size() == 0);
+        REQUIRE_EQ(result.tilesFadingOut.size(), 0);
 
-        REQUIRE(result.tilesVisited == 6);
-        REQUIRE(result.workerThreadTileLoadQueueLength == 4);
-        REQUIRE(result.tilesCulled == 0);
-        REQUIRE(result.culledTilesVisited == 0);
+        REQUIRE_EQ(result.tilesVisited, 6);
+        REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 4);
+        REQUIRE_EQ(result.tilesCulled, 0);
+        REQUIRE_EQ(result.culledTilesVisited, 0);
       }
 
       // 2nd frame. Children are finished loading and ready to be rendered.
@@ -530,13 +438,13 @@ TEST_CASE("Renders tileset with REPLACE refinement") {
         tileset.loadTiles();
 
         // check tile states
-        REQUIRE(root->getState() == TileLoadState::Done);
+        REQUIRE_EQ(root->getState(), TileLoadState::Done);
         for (const auto& child : root->getChildren()) {
-          REQUIRE(child.getState() == TileLoadState::Done);
+          REQUIRE_EQ(child.getState(), TileLoadState::Done);
         }
 
         // check result
-        REQUIRE(result.tilesToRenderThisFrame.size() == 4);
+        REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 4);
         for (const auto& child : root->getChildren()) {
           REQUIRE(
               std::find(
@@ -545,12 +453,12 @@ TEST_CASE("Renders tileset with REPLACE refinement") {
                   &child) != result.tilesToRenderThisFrame.end());
         }
 
-        REQUIRE(result.tilesFadingOut.size() == 1);
+        REQUIRE_EQ(result.tilesFadingOut.size(), 1);
 
-        REQUIRE(result.tilesVisited == 6);
-        REQUIRE(result.workerThreadTileLoadQueueLength == 0);
-        REQUIRE(result.tilesCulled == 0);
-        REQUIRE(result.culledTilesVisited == 0);
+        REQUIRE_EQ(result.tilesVisited, 6);
+        REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 0);
+        REQUIRE_EQ(result.tilesCulled, 0);
+        REQUIRE_EQ(result.culledTilesVisited, 0);
       }
     }
 
@@ -601,158 +509,184 @@ TEST_CASE("Renders tileset with REPLACE refinement") {
   }
 }
 
-TEST_CASE("Test additive refinement") {
-  std::filesystem::path path = version1Dot1TestDataPath / "AddTileset";
-  std::vector<std::string> files{
-      "tileset.json",
-      "tileset2.json",
-      "parent.b3dm",
-      "lr.b3dm",
-      "ul.b3dm",
-      "ur.b3dm",
-      "tileset3/tileset3.json",
-      "tileset3/ll.b3dm"};
+TEST_CASE("Renders tileset with ADD refinement") {
+  auto renderWithAddRefinementTest = [](const std::filesystem::path& path,
+                                        const std::vector<std::string>& files) {
+    REQUIRE_EQ(files.size(), 8);
 
-  std::shared_ptr<SimpleAssetAccessor> mockAssetAccessor =
-      std::make_shared<SimpleAssetAccessor>(
-          createMockCompletedRequests(path, files));
-  TilesetExternals tilesetExternals{
-      mockAssetAccessor,
-      std::make_shared<SimplePrepareRendererResource>(),
-      AsyncSystem(std::make_shared<SimpleTaskProcessor>()),
-      nullptr};
+    std::shared_ptr<SimpleAssetAccessor> mockAssetAccessor =
+        std::make_shared<SimpleAssetAccessor>(
+            createMockCompletedRequests(path, files));
+    TilesetExternals tilesetExternals{
+        mockAssetAccessor,
+        std::make_shared<SimplePrepareRendererResource>(),
+        AsyncSystem(std::make_shared<SimpleTaskProcessor>()),
+        nullptr};
 
-  // create tileset and call updateView() to give it a chance to load
-  Tileset tileset(tilesetExternals, "tileset.json");
-  initializeTileset(tileset);
+    // create tileset and call updateView() to give it a chance to load
+    Tileset tileset(tilesetExternals, files[0]);
+    initializeTileset(tileset, createRandomViewState());
 
-  // root is external tileset. Since its content is loading, we won't know if it
-  // has children or not
-  const Tile* pTilesetJson = tileset.getRootTile();
-  REQUIRE(pTilesetJson);
-  REQUIRE(pTilesetJson->getChildren().size() == 1);
+    // root is external tileset. Since its content is loading, we won't know
+    // if it has children or not
+    const Tile* pTilesetJson = tileset.getRootTile();
+    REQUIRE(pTilesetJson);
+    REQUIRE_EQ(pTilesetJson->getChildren().size(), 1);
 
-  const Tile* root = &pTilesetJson->getChildren()[0];
-  REQUIRE(root->getState() == TileLoadState::ContentLoading);
-  REQUIRE(root->getChildren().size() == 0);
+    const Tile* root = &pTilesetJson->getChildren()[0];
+    REQUIRE_EQ(root->getState(), TileLoadState::ContentLoading);
+    REQUIRE_EQ(root->getChildren().size(), 0);
 
-  SUBCASE("Load external tilesets") {
-    ViewState viewState = zoomToTileset(tileset);
+    SUBCASE("Load external tilesets") {
+      ViewState viewState = zoomToTileset(tileset);
 
-    // 1st frame. Root, its child, and its four grandchildren will all be
-    // rendered because they meet SSE, even though they're not loaded yet.
-    {
-      tilesetExternals.asyncSystem.dispatchMainThreadTasks();
-      ViewUpdateResult result =
-          tileset.updateViewGroup(tileset.getDefaultViewGroup(), {viewState});
-      tilesetExternals.asyncSystem.dispatchMainThreadTasks();
-      tileset.loadTiles();
+      // 1st frame. Root, its child, and its four grandchildren will all be
+      // rendered because they meet SSE, even though they're not loaded yet.
+      {
+        tilesetExternals.asyncSystem.dispatchMainThreadTasks();
+        ViewUpdateResult result =
+            tileset.updateViewGroup(tileset.getDefaultViewGroup(), {viewState});
+        tilesetExternals.asyncSystem.dispatchMainThreadTasks();
+        tileset.loadTiles();
 
-      const std::vector<Tile::ConstPointer>& ttr =
-          result.tilesToRenderThisFrame;
-      REQUIRE(ttr.size() == 7);
+        const std::vector<Tile::ConstPointer>& ttr =
+            result.tilesToRenderThisFrame;
+        REQUIRE_EQ(ttr.size(), 7);
 
-      REQUIRE(root->getState() == TileLoadState::Done);
-      REQUIRE(!doesTileMeetSSE(viewState, *root, tileset));
-      REQUIRE(root->getChildren().size() == 1);
-      REQUIRE(std::find(ttr.begin(), ttr.end(), pTilesetJson) != ttr.end());
-      REQUIRE(std::find(ttr.begin(), ttr.end(), root) != ttr.end());
+        REQUIRE_EQ(root->getState(), TileLoadState::Done);
+        REQUIRE_FALSE(doesTileMeetSSE(viewState, *root, tileset));
+        REQUIRE_EQ(root->getChildren().size(), 1);
+        REQUIRE(std::find(ttr.begin(), ttr.end(), pTilesetJson) != ttr.end());
+        REQUIRE(std::find(ttr.begin(), ttr.end(), root) != ttr.end());
 
-      const Tile& parentB3DM = root->getChildren().front();
-      REQUIRE(parentB3DM.getState() == TileLoadState::ContentLoading);
-      REQUIRE(!doesTileMeetSSE(viewState, parentB3DM, tileset));
-      REQUIRE(parentB3DM.getChildren().size() == 4);
-      REQUIRE(std::find(ttr.begin(), ttr.end(), &parentB3DM) != ttr.end());
+        const Tile& parentB3DM = root->getChildren().front();
+        REQUIRE_EQ(parentB3DM.getState(), TileLoadState::ContentLoading);
+        REQUIRE_FALSE(doesTileMeetSSE(viewState, parentB3DM, tileset));
+        REQUIRE_EQ(parentB3DM.getChildren().size(), 4);
+        REQUIRE(std::find(ttr.begin(), ttr.end(), &parentB3DM) != ttr.end());
 
-      for (const Tile& child : parentB3DM.getChildren()) {
-        REQUIRE(child.getState() == TileLoadState::ContentLoading);
-        REQUIRE(doesTileMeetSSE(viewState, child, tileset));
-        REQUIRE(std::find(ttr.begin(), ttr.end(), &child) != ttr.end());
-      }
-
-      REQUIRE(result.tilesFadingOut.size() == 0);
-
-      REQUIRE(result.tilesVisited == 7);
-      REQUIRE(result.workerThreadTileLoadQueueLength == 5);
-      REQUIRE(result.tilesCulled == 0);
-      REQUIRE(result.culledTilesVisited == 0);
-    }
-
-    // 2nd frame
-    {
-      tilesetExternals.asyncSystem.dispatchMainThreadTasks();
-      ViewUpdateResult result =
-          tileset.updateViewGroup(tileset.getDefaultViewGroup(), {viewState});
-      tilesetExternals.asyncSystem.dispatchMainThreadTasks();
-      tileset.loadTiles();
-
-      const std::vector<Tile::ConstPointer>& ttr =
-          result.tilesToRenderThisFrame;
-      REQUIRE(ttr.size() == 8);
-
-      // root is done loading and rendered.
-      REQUIRE(root->getState() == TileLoadState::Done);
-      REQUIRE(!doesTileMeetSSE(viewState, *root, tileset));
-      REQUIRE(root->getChildren().size() == 1);
-      REQUIRE(std::find(ttr.begin(), ttr.end(), root) != ttr.end());
-
-      // root's child is done loading and rendered, too.
-      const Tile& parentB3DM = root->getChildren().front();
-      REQUIRE(parentB3DM.getState() == TileLoadState::Done);
-      REQUIRE(!doesTileMeetSSE(viewState, parentB3DM, tileset));
-      REQUIRE(parentB3DM.getChildren().size() == 4);
-      REQUIRE(std::find(ttr.begin(), ttr.end(), &parentB3DM) != ttr.end());
-
-      for (const Tile& child : parentB3DM.getChildren()) {
-        // parentB3DM's children are all done loading and are rendered.
-        REQUIRE(child.getState() == TileLoadState::Done);
-        REQUIRE(std::find(ttr.begin(), ttr.end(), &child) != ttr.end());
-
-        if (*std::get_if<std::string>(&child.getTileID()) !=
-            "tileset3/tileset3.json") {
+        for (const Tile& child : parentB3DM.getChildren()) {
+          REQUIRE_EQ(child.getState(), TileLoadState::ContentLoading);
           REQUIRE(doesTileMeetSSE(viewState, child, tileset));
-        } else {
-          // external tilesets get unconditionally refined
-          REQUIRE(root->getUnconditionallyRefine());
-
-          // expect the children to meet sse and begin loading the content,
-          // while also getting rendered.
-          REQUIRE(child.getChildren().size() == 1);
-          REQUIRE(
-              doesTileMeetSSE(viewState, child.getChildren().front(), tileset));
-          REQUIRE(
-              child.getChildren().front().getState() ==
-              TileLoadState::ContentLoading);
-          REQUIRE(
-              std::find(ttr.begin(), ttr.end(), &child.getChildren().front()) !=
-              ttr.end());
+          REQUIRE(std::find(ttr.begin(), ttr.end(), &child) != ttr.end());
         }
+
+        REQUIRE_EQ(result.tilesFadingOut.size(), 0);
+
+        REQUIRE_EQ(result.tilesVisited, 7);
+        REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 5);
+        REQUIRE_EQ(result.tilesCulled, 0);
+        REQUIRE_EQ(result.culledTilesVisited, 0);
       }
 
-      REQUIRE(result.tilesFadingOut.size() == 0);
+      // 2nd frame
+      {
+        tilesetExternals.asyncSystem.dispatchMainThreadTasks();
+        ViewUpdateResult result =
+            tileset.updateViewGroup(tileset.getDefaultViewGroup(), {viewState});
+        tilesetExternals.asyncSystem.dispatchMainThreadTasks();
+        tileset.loadTiles();
 
-      REQUIRE(result.tilesVisited == 8);
-      REQUIRE(result.workerThreadTileLoadQueueLength == 1);
-      REQUIRE(result.tilesCulled == 0);
-      REQUIRE(result.culledTilesVisited == 0);
+        const std::vector<Tile::ConstPointer>& ttr =
+            result.tilesToRenderThisFrame;
+        REQUIRE_EQ(ttr.size(), 8);
+
+        // root is done loading and rendered.
+        REQUIRE_EQ(root->getState(), TileLoadState::Done);
+        REQUIRE_FALSE(doesTileMeetSSE(viewState, *root, tileset));
+        REQUIRE_EQ(root->getChildren().size(), 1);
+        REQUIRE(std::find(ttr.begin(), ttr.end(), root) != ttr.end());
+
+        // root's child is done loading and rendered, too.
+        const Tile& parentB3DM = root->getChildren().front();
+        REQUIRE_EQ(parentB3DM.getState(), TileLoadState::Done);
+        REQUIRE_FALSE(doesTileMeetSSE(viewState, parentB3DM, tileset));
+        REQUIRE_EQ(parentB3DM.getChildren().size(), 4);
+        REQUIRE(std::find(ttr.begin(), ttr.end(), &parentB3DM) != ttr.end());
+
+        for (const Tile& child : parentB3DM.getChildren()) {
+          // parentB3DM's children are all done loading and are rendered.
+          REQUIRE_EQ(child.getState(), TileLoadState::Done);
+          REQUIRE(std::find(ttr.begin(), ttr.end(), &child) != ttr.end());
+
+          if (*std::get_if<std::string>(&child.getTileID()) != files[6]) {
+            REQUIRE(doesTileMeetSSE(viewState, child, tileset));
+          } else {
+            // external tilesets get unconditionally refined
+            REQUIRE(root->getUnconditionallyRefine());
+
+            // expect the children to meet sse and begin loading the
+            // content, while also getting rendered.
+            REQUIRE_EQ(child.getChildren().size(), 1);
+            REQUIRE(doesTileMeetSSE(
+                viewState,
+                child.getChildren().front(),
+                tileset));
+            REQUIRE_EQ(
+                child.getChildren().front().getState(),
+                TileLoadState::ContentLoading);
+            REQUIRE(
+                std::find(
+                    ttr.begin(),
+                    ttr.end(),
+                    &child.getChildren().front()) != ttr.end());
+          }
+        }
+
+        REQUIRE_EQ(result.tilesFadingOut.size(), 0);
+
+        REQUIRE_EQ(result.tilesVisited, 8);
+        REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 1);
+        REQUIRE_EQ(result.tilesCulled, 0);
+        REQUIRE_EQ(result.culledTilesVisited, 0);
+      }
+
+      // 3rd frame. All the children finish loading. All should be rendered
+      // now
+      {
+        ViewUpdateResult result =
+            tileset.updateViewGroup(tileset.getDefaultViewGroup(), {viewState});
+        tilesetExternals.asyncSystem.dispatchMainThreadTasks();
+        tileset.loadTiles();
+
+        REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 8);
+
+        REQUIRE_EQ(result.tilesFadingOut.size(), 0);
+
+        REQUIRE_EQ(result.tilesVisited, 8);
+        REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 0);
+        REQUIRE_EQ(result.tilesCulled, 0);
+        REQUIRE_EQ(result.culledTilesVisited, 0);
+      }
     }
+  };
+  SUBCASE("for 3D Tiles 1.1") {
+    std::filesystem::path path = version1Dot1TestDataPath / "AddTileset";
+    std::vector<std::string> files{
+        "tileset.json",
+        "tileset2.json",
+        "parent.b3dm",
+        "lr.b3dm",
+        "ul.b3dm",
+        "ur.b3dm",
+        "tileset3/tileset3.json",
+        "tileset3/ll.b3dm"};
+    renderWithAddRefinementTest(path, files);
+  }
 
-    // 3rd frame. All the children finish loading. All should be rendered now
-    {
-      ViewUpdateResult result =
-          tileset.updateViewGroup(tileset.getDefaultViewGroup(), {viewState});
-      tilesetExternals.asyncSystem.dispatchMainThreadTasks();
-      tileset.loadTiles();
-
-      REQUIRE(result.tilesToRenderThisFrame.size() == 8);
-
-      REQUIRE(result.tilesFadingOut.size() == 0);
-
-      REQUIRE(result.tilesVisited == 8);
-      REQUIRE(result.workerThreadTileLoadQueueLength == 0);
-      REQUIRE(result.tilesCulled == 0);
-      REQUIRE(result.culledTilesVisited == 0);
-    }
+  SUBCASE("for 3D Tiles 2.0") {
+    std::filesystem::path path =
+        version2Dot0TestDataPath / "AdditiveExternalTilesets";
+    std::vector<std::string> files{
+        "root.tileset.gltf",
+        "external.tileset.gltf",
+        "parent.gltf",
+        "lr.gltf",
+        "ul.gltf",
+        "ur.gltf",
+        "tileset3/ll.tileset.gltf",
+        "tileset3/ll.gltf"};
+    renderWithAddRefinementTest(path, files);
   }
 }
 
@@ -779,17 +713,17 @@ TEST_CASE("Render any tiles even when one of children can't be rendered for "
 
   // create tileset and call updateView() to give it a chance to load
   Tileset tileset(tilesetExternals, "tileset.json");
-  initializeTileset(tileset);
+  initializeTileset(tileset, createRandomViewState());
   ViewState viewState = zoomToTileset(tileset);
 
   const Tile* pTilesetJson = tileset.getRootTile();
   REQUIRE(pTilesetJson);
-  REQUIRE(pTilesetJson->getChildren().size() == 1);
+  REQUIRE_EQ(pTilesetJson->getChildren().size(), 1);
   const Tile* root = &pTilesetJson->getChildren()[0];
 
-  REQUIRE(!doesTileMeetSSE(viewState, *root, tileset));
-  REQUIRE(root->getState() == TileLoadState::ContentLoading);
-  REQUIRE(root->getChildren().size() == 3);
+  REQUIRE_FALSE(doesTileMeetSSE(viewState, *root, tileset));
+  REQUIRE_EQ(root->getState(), TileLoadState::ContentLoading);
+  REQUIRE_EQ(root->getChildren().size(), 3);
 
   // 1st frame. Root doesn't meet sse, so load children. But they are
   // non-renderable, so render root only
@@ -801,15 +735,15 @@ TEST_CASE("Render any tiles even when one of children can't be rendered for "
     tileset.loadTiles();
 
     for (const Tile& child : root->getChildren()) {
-      CHECK(child.getState() == TileLoadState::ContentLoading);
+      CHECK_EQ(child.getState(), TileLoadState::ContentLoading);
     }
 
-    REQUIRE(result.tilesToRenderThisFrame.size() == 2);
-    REQUIRE(result.tilesFadingOut.size() == 0);
-    REQUIRE(result.tilesVisited == 5);
-    REQUIRE(result.workerThreadTileLoadQueueLength == 3);
-    REQUIRE(result.tilesCulled == 0);
-    REQUIRE(result.culledTilesVisited == 0);
+    REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 2);
+    REQUIRE_EQ(result.tilesFadingOut.size(), 0);
+    REQUIRE_EQ(result.tilesVisited, 5);
+    REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 3);
+    REQUIRE_EQ(result.tilesCulled, 0);
+    REQUIRE_EQ(result.culledTilesVisited, 0);
   }
 
   // 2nd frame. Root doesn't meet sse, so load children. Even one of the
@@ -825,19 +759,19 @@ TEST_CASE("Render any tiles even when one of children can't be rendered for "
 
     // first child will have failed empty content, but other children
     const auto& children = root->getChildren();
-    REQUIRE(children[0].getState() == TileLoadState::Failed);
+    REQUIRE_EQ(children[0].getState(), TileLoadState::Failed);
     REQUIRE(children[0].isRenderable());
     for (const Tile& child : children.subspan(1)) {
-      REQUIRE(child.getState() == TileLoadState::Done);
+      REQUIRE_EQ(child.getState(), TileLoadState::Done);
       REQUIRE(child.isRenderable());
     }
 
-    REQUIRE(result.tilesToRenderThisFrame.size() == 5);
-    REQUIRE(result.tilesFadingOut.size() == 0);
-    REQUIRE(result.tilesVisited == 5);
-    REQUIRE(result.workerThreadTileLoadQueueLength == 0);
-    REQUIRE(result.tilesCulled == 0);
-    REQUIRE(result.culledTilesVisited == 0);
+    REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 5);
+    REQUIRE_EQ(result.tilesFadingOut.size(), 0);
+    REQUIRE_EQ(result.tilesVisited, 5);
+    REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 0);
+    REQUIRE_EQ(result.tilesCulled, 0);
+    REQUIRE_EQ(result.culledTilesVisited, 0);
   }
 }
 
@@ -864,16 +798,16 @@ TEST_CASE("Test multiple frustums") {
 
   // create tileset and call updateView() to give it a chance to load
   Tileset tileset(tilesetExternals, "tileset.json");
-  initializeTileset(tileset);
+  initializeTileset(tileset, createRandomViewState());
 
   // check the tiles status
   const Tile* pTilesetJson = tileset.getRootTile();
   REQUIRE(pTilesetJson);
-  REQUIRE(pTilesetJson->getChildren().size() == 1);
+  REQUIRE_EQ(pTilesetJson->getChildren().size(), 1);
   const Tile* root = &pTilesetJson->getChildren()[0];
-  REQUIRE(root->getState() == TileLoadState::ContentLoading);
+  REQUIRE_EQ(root->getState(), TileLoadState::ContentLoading);
   for (const auto& child : root->getChildren()) {
-    REQUIRE(child.getState() == TileLoadState::Unloaded);
+    REQUIRE_EQ(child.getState(), TileLoadState::Unloaded);
   }
 
   // Zoom to tileset. Expect the root will not meet sse in this configure
@@ -905,17 +839,17 @@ TEST_CASE("Test multiple frustums") {
 
       // Check tile state. Ensure root meets sse for only the zoomed out
       // ViewState
-      REQUIRE(root->getState() == TileLoadState::Done);
-      REQUIRE(!doesTileMeetSSE(viewState, *root, tileset));
+      REQUIRE_EQ(root->getState(), TileLoadState::Done);
+      REQUIRE_FALSE(doesTileMeetSSE(viewState, *root, tileset));
       REQUIRE(doesTileMeetSSE(zoomOutViewState, *root, tileset));
       for (const auto& child : root->getChildren()) {
-        REQUIRE(child.getState() == TileLoadState::ContentLoading);
+        REQUIRE_EQ(child.getState(), TileLoadState::ContentLoading);
       }
 
       // check result
-      REQUIRE(result.tilesToRenderThisFrame.size() == 1);
-      REQUIRE(result.workerThreadTileLoadQueueLength == 4);
-      REQUIRE(result.tilesToRenderThisFrame.front() == root);
+      REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 1);
+      REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 4);
+      REQUIRE_EQ(result.tilesToRenderThisFrame.front(), root);
     }
 
     // frame 2
@@ -929,31 +863,31 @@ TEST_CASE("Test multiple frustums") {
 
       // Check tile state. Ensure root meets sse for only the zoomed out
       // ViewState
-      REQUIRE(root->getState() == TileLoadState::Done);
-      REQUIRE(!doesTileMeetSSE(viewState, *root, tileset));
+      REQUIRE_EQ(root->getState(), TileLoadState::Done);
+      REQUIRE_FALSE(doesTileMeetSSE(viewState, *root, tileset));
       REQUIRE(doesTileMeetSSE(zoomOutViewState, *root, tileset));
       for (const auto& child : root->getChildren()) {
-        REQUIRE(child.getState() == TileLoadState::Done);
+        REQUIRE_EQ(child.getState(), TileLoadState::Done);
       }
 
       // check result
-      REQUIRE(result.tilesToRenderThisFrame.size() == 4);
+      REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 4);
 
-      REQUIRE(result.tilesFadingOut.size() == 1);
-      REQUIRE(*result.tilesFadingOut.begin() == root);
+      REQUIRE_EQ(result.tilesFadingOut.size(), 1);
+      REQUIRE_EQ(*result.tilesFadingOut.begin(), root);
 
-      REQUIRE(result.tilesVisited == 6);
-      REQUIRE(result.workerThreadTileLoadQueueLength == 0);
-      REQUIRE(result.tilesCulled == 0);
+      REQUIRE_EQ(result.tilesVisited, 6);
+      REQUIRE_EQ(result.workerThreadTileLoadQueueLength, 0);
+      REQUIRE_EQ(result.tilesCulled, 0);
     }
   }
 
   SUBCASE("Tiles should be culled if all the cameras agree") {
 
-    REQUIRE(root->getChildren().size() == 4);
+    REQUIRE_EQ(root->getChildren().size(), 4);
     const Tile& firstChild = root->getChildren()[0];
     const Tile& secondChild = root->getChildren()[1];
-    REQUIRE(firstChild.getChildren().size() == 1);
+    REQUIRE_EQ(firstChild.getChildren().size(), 1);
     const Tile& grandChild = firstChild.getChildren()[0];
 
     ViewState zoomToTileViewState = zoomToTile(firstChild);
@@ -997,8 +931,8 @@ TEST_CASE("Test multiple frustums") {
       // check result
       // The grand child and the second child are the only ones rendered.
       // The third and fourth children of the root are culled.
-      REQUIRE(result.tilesToRenderThisFrame.size() == 2);
-      REQUIRE(result.tilesVisited == 5);
+      REQUIRE_EQ(result.tilesToRenderThisFrame.size(), 2);
+      REQUIRE_EQ(result.tilesVisited, 5);
       REQUIRE(
           std::find(
               result.tilesToRenderThisFrame.begin(),
@@ -1009,7 +943,7 @@ TEST_CASE("Test multiple frustums") {
               result.tilesToRenderThisFrame.begin(),
               result.tilesToRenderThisFrame.end(),
               &secondChild) != result.tilesToRenderThisFrame.end());
-      REQUIRE(result.tilesCulled == 2);
+      REQUIRE_EQ(result.tilesCulled, 2);
     }
   }
 }
@@ -1123,145 +1057,184 @@ TEST_CASE("Can load example tileset.json from 3DTILES_bounding_volume_S2 "
 
   const Tile* pTilesetJson = tileset.getRootTile();
   REQUIRE(pTilesetJson);
-  REQUIRE(pTilesetJson->getChildren().size() == 1);
+  REQUIRE_EQ(pTilesetJson->getChildren().size(), 1);
   const Tile* pRoot = &pTilesetJson->getChildren()[0];
 
   const S2CellBoundingVolume* pS2 =
       std::get_if<S2CellBoundingVolume>(&pRoot->getBoundingVolume());
   REQUIRE(pS2);
 
-  CHECK(pS2->getCellID().toToken() == "3");
-  CHECK(pS2->getMinimumHeight() == 0.0);
-  CHECK(pS2->getMaximumHeight() == 1000000.0);
+  CHECK_EQ(pS2->getCellID().toToken(), "3");
+  CHECK_EQ(pS2->getMinimumHeight(), 0.0);
+  CHECK_EQ(pS2->getMaximumHeight(), 1000000.0);
 
-  REQUIRE(pRoot->getChildren().size() == 1);
+  REQUIRE_EQ(pRoot->getChildren().size(), 1);
   const Tile* pChild = &pRoot->getChildren()[0];
   const S2CellBoundingVolume* pS2Child =
       std::get_if<S2CellBoundingVolume>(&pChild->getBoundingVolume());
   REQUIRE(pS2Child);
 
-  CHECK(pS2Child->getCellID().toToken() == "2c");
-  CHECK(pS2Child->getMinimumHeight() == 0.0);
-  CHECK(pS2Child->getMaximumHeight() == 500000.0);
+  CHECK_EQ(pS2Child->getCellID().toToken(), "2c");
+  CHECK_EQ(pS2Child->getMinimumHeight(), 0.0);
+  CHECK_EQ(pS2Child->getMaximumHeight(), 500000.0);
 
-  REQUIRE(pChild->getChildren().size() == 1);
+  REQUIRE_EQ(pChild->getChildren().size(), 1);
   const Tile* pGrandchild = &pChild->getChildren()[0];
   const S2CellBoundingVolume* pS2Grandchild =
       std::get_if<S2CellBoundingVolume>(&pGrandchild->getBoundingVolume());
   REQUIRE(pS2Grandchild);
 
-  CHECK(pS2Grandchild->getCellID().toToken() == "2f");
-  CHECK(pS2Grandchild->getMinimumHeight() == 0.0);
-  CHECK(pS2Grandchild->getMaximumHeight() == 250000.0);
+  CHECK_EQ(pS2Grandchild->getCellID().toToken(), "2f");
+  CHECK_EQ(pS2Grandchild->getMinimumHeight(), 0.0);
+  CHECK_EQ(pS2Grandchild->getMaximumHeight(), 250000.0);
 
-  REQUIRE(pGrandchild->getChildren().size() == 1);
+  REQUIRE_EQ(pGrandchild->getChildren().size(), 1);
   const Tile* pGreatGrandchild = &pGrandchild->getChildren()[0];
   const S2CellBoundingVolume* pS2GreatGrandchild =
       std::get_if<S2CellBoundingVolume>(&pGreatGrandchild->getBoundingVolume());
   REQUIRE(pS2GreatGrandchild);
 
-  CHECK(pS2GreatGrandchild->getCellID().toToken() == "2ec");
-  CHECK(pS2GreatGrandchild->getMinimumHeight() == 0.0);
-  CHECK(pS2GreatGrandchild->getMaximumHeight() == 125000.0);
+  CHECK_EQ(pS2GreatGrandchild->getCellID().toToken(), "2ec");
+  CHECK_EQ(pS2GreatGrandchild->getMinimumHeight(), 0.0);
+  CHECK_EQ(pS2GreatGrandchild->getMaximumHeight(), 125000.0);
 
   REQUIRE(pGreatGrandchild->getChildren().empty());
 }
 
 TEST_CASE("Makes metadata available once root tile is loaded") {
-  std::filesystem::path path = version1Dot1TestDataPath / "WithMetadata";
-  std::vector<std::string> files{
-      "tileset.json",
-      "external-tileset.json",
-      "parent.b3dm",
-      "ll.b3dm",
-      "lr.b3dm",
-      "ul.b3dm",
-      "ur.b3dm"};
+  auto metadataOnceRootTileLoadedTest =
+      [](const std::filesystem::path& path,
+         const std::vector<std::string>& files) {
+        std::shared_ptr<SimpleAssetAccessor> mockAssetAccessor =
+            std::make_shared<SimpleAssetAccessor>(
+                createMockCompletedRequests(path, files));
+        TilesetExternals tilesetExternals{
+            mockAssetAccessor,
+            std::make_shared<SimplePrepareRendererResource>(),
+            AsyncSystem(std::make_shared<SimpleTaskProcessor>()),
+            nullptr};
 
-  std::shared_ptr<SimpleAssetAccessor> mockAssetAccessor =
-      std::make_shared<SimpleAssetAccessor>(
-          createMockCompletedRequests(path, files));
-  TilesetExternals tilesetExternals{
-      mockAssetAccessor,
-      std::make_shared<SimplePrepareRendererResource>(),
-      AsyncSystem(std::make_shared<SimpleTaskProcessor>()),
-      nullptr};
+        // create tileset and call updateView() to give it a chance to load
+        Tileset tileset(tilesetExternals, files[0]);
+        initializeTileset(tileset, createRandomViewState());
 
-  // create tileset and call updateView() to give it a chance to load
-  Tileset tileset(tilesetExternals, "tileset.json");
-  initializeTileset(tileset);
+        const Tile* pRoot = tileset.getRootTile();
+        REQUIRE(pRoot);
 
-  const Tile* pRoot = tileset.getRootTile();
-  REQUIRE(pRoot);
+        const TileExternalContent* pExternal =
+            pRoot->getContent().getExternalContent();
+        REQUIRE(pExternal);
 
-  const TileExternalContent* pExternal =
-      pRoot->getContent().getExternalContent();
-  REQUIRE(pExternal);
+        const TilesetMetadata& metadata = pExternal->metadata;
+        REQUIRE(metadata.pSchema);
+        CHECK_EQ(metadata.pSchema->id, "foo");
+      };
 
-  const TilesetMetadata& metadata = pExternal->metadata;
-  REQUIRE(metadata.pSchema);
-  CHECK_EQ(metadata.pSchema->id, "foo");
+  SUBCASE("for 3D Tiles 1.1") {
+    std::filesystem::path path = version1Dot1TestDataPath / "WithMetadata";
+    std::vector<std::string> files{
+        "tileset.json",
+        "external-tileset.json",
+        "parent.b3dm",
+        "ll.b3dm",
+        "lr.b3dm",
+        "ul.b3dm",
+        "ur.b3dm"};
+    metadataOnceRootTileLoadedTest(path, files);
+  };
+
+  SUBCASE("for 3D Tiles 2.0") {
+    std::filesystem::path path = version2Dot0TestDataPath / "WithMetadata";
+    std::vector<std::string> files{
+        "root.tileset.gltf",
+        "external.tileset.gltf",
+        "parent.glb",
+        "ll.glb",
+        "lr.glb",
+        "ul.glb",
+        "ur.glb"};
+    metadataOnceRootTileLoadedTest(path, files);
+  };
 }
 
 TEST_CASE("Makes metadata available on external tilesets") {
-  std::filesystem::path path = version1Dot1TestDataPath / "WithMetadata";
-  std::vector<std::string> files{
-      "tileset.json",
-      "external-tileset.json",
-      "parent.b3dm",
-      "ll.b3dm",
-      "lr.b3dm",
-      "ul.b3dm",
-      "ur.b3dm"};
+  auto metadataOnExternalTilesetsTest =
+      [](const std::filesystem::path& path,
+         const std::vector<std::string>& files) {
+        std::shared_ptr<SimpleAssetAccessor> mockAssetAccessor =
+            std::make_shared<SimpleAssetAccessor>(
+                createMockCompletedRequests(path, files));
+        TilesetExternals tilesetExternals{
+            mockAssetAccessor,
+            std::make_shared<SimplePrepareRendererResource>(),
+            AsyncSystem(std::make_shared<SimpleTaskProcessor>()),
+            nullptr};
 
-  std::shared_ptr<SimpleAssetAccessor> mockAssetAccessor =
-      std::make_shared<SimpleAssetAccessor>(
-          createMockCompletedRequests(path, files));
-  TilesetExternals tilesetExternals{
-      mockAssetAccessor,
-      std::make_shared<SimplePrepareRendererResource>(),
-      AsyncSystem(std::make_shared<SimpleTaskProcessor>()),
-      nullptr};
+        // create tileset and call updateView() to give it a chance to load
+        Tileset tileset(tilesetExternals, files[0]);
+        initializeTileset(tileset, createRandomViewState());
 
-  // create tileset and call updateView() to give it a chance to load
-  Tileset tileset(tilesetExternals, "tileset.json");
-  initializeTileset(tileset);
+        const Tile* pTilesetJson = tileset.getRootTile();
+        REQUIRE(pTilesetJson);
+        REQUIRE_EQ(pTilesetJson->getChildren().size(), 1);
 
-  const Tile* pTilesetJson = tileset.getRootTile();
-  REQUIRE(pTilesetJson);
-  REQUIRE(pTilesetJson->getChildren().size() == 1);
+        const Tile* pRoot = &pTilesetJson->getChildren()[0];
+        REQUIRE(pRoot);
+        REQUIRE_EQ(pRoot->getChildren().size(), 5);
+        const Tile* pExternal = &pRoot->getChildren()[4];
 
-  const Tile* pRoot = &pTilesetJson->getChildren()[0];
-  REQUIRE(pRoot);
-  REQUIRE(pRoot->getChildren().size() == 5);
-  const Tile* pExternal = &pRoot->getChildren()[4];
+        const TileExternalContent* pExternalContent = nullptr;
 
-  const TileExternalContent* pExternalContent = nullptr;
+        for (int i = 0; i < 10 && pExternalContent == nullptr; ++i) {
+          ViewState zoomToTileViewState = zoomToTile(*pExternal);
+          tileset.updateViewGroup(
+              tileset.getDefaultViewGroup(),
+              {zoomToTileViewState});
+          tilesetExternals.asyncSystem.dispatchMainThreadTasks();
+          tileset.loadTiles();
+          pExternalContent = pExternal->getContent().getExternalContent();
+        }
 
-  for (int i = 0; i < 10 && pExternalContent == nullptr; ++i) {
-    ViewState zoomToTileViewState = zoomToTile(*pExternal);
-    tileset.updateViewGroup(
-        tileset.getDefaultViewGroup(),
-        {zoomToTileViewState});
-    tilesetExternals.asyncSystem.dispatchMainThreadTasks();
-    tileset.loadTiles();
-    pExternalContent = pExternal->getContent().getExternalContent();
+        REQUIRE(pExternalContent);
+        REQUIRE_EQ(pExternalContent->metadata.layers.size(), 2);
+
+        auto* pLayerMetadata =
+            pExternalContent->metadata.layers[0]
+                .getExtension<CesiumGltf::ExtensionExtStructuralMetadata>();
+        REQUIRE(pLayerMetadata);
+        CHECK_EQ(pLayerMetadata->classProperty, "someClass");
+
+        pLayerMetadata =
+            pExternalContent->metadata.layers[1]
+                .getExtension<CesiumGltf::ExtensionExtStructuralMetadata>();
+        REQUIRE(pLayerMetadata);
+        CHECK_EQ(pLayerMetadata->classProperty, "someClass");
+      };
+
+  SUBCASE("for 3D Tiles 1.1") {
+    std::filesystem::path path = version1Dot1TestDataPath / "WithMetadata";
+    std::vector<std::string> files{
+        "tileset.json",
+        "external-tileset.json",
+        "parent.b3dm",
+        "ll.b3dm",
+        "lr.b3dm",
+        "ul.b3dm",
+        "ur.b3dm"};
+    metadataOnExternalTilesetsTest(path, files);
   }
-
-  REQUIRE(pExternalContent);
-  REQUIRE_EQ(pExternalContent->metadata.layers.size(), 2);
-
-  auto* pLayerMetadata =
-      pExternalContent->metadata.layers[0]
-          .getExtension<CesiumGltf::ExtensionExtStructuralMetadata>();
-  REQUIRE(pLayerMetadata);
-  CHECK_EQ(pLayerMetadata->classProperty, "someClass");
-
-  pLayerMetadata =
-      pExternalContent->metadata.layers[1]
-          .getExtension<CesiumGltf::ExtensionExtStructuralMetadata>();
-  REQUIRE(pLayerMetadata);
-  CHECK_EQ(pLayerMetadata->classProperty, "someClass");
+  SUBCASE("for 3D Tiles 2.0") {
+    std::filesystem::path path = version2Dot0TestDataPath / "WithMetadata";
+    std::vector<std::string> files{
+        "root.tileset.gltf",
+        "external.tileset.gltf",
+        "parent.glb",
+        "ll.glb",
+        "lr.glb",
+        "ul.glb",
+        "ur.glb"};
+    metadataOnExternalTilesetsTest(path, files);
+  }
 }
 
 TEST_CASE("Allows access to material variants") {
@@ -1279,7 +1252,7 @@ TEST_CASE("Allows access to material variants") {
 
   // create tileset and call updateView() to give it a chance to load
   Tileset tileset(tilesetExternals, "tileset.json");
-  initializeTileset(tileset);
+  initializeTileset(tileset, createRandomViewState());
 
   const TilesetMetadata* pMetadata = tileset.getMetadata();
   REQUIRE(pMetadata);
@@ -1292,21 +1265,21 @@ TEST_CASE("Allows access to material variants") {
           *pMetadata->metadata,
           "MATERIAL_VARIANTS");
   REQUIRE(found1);
-  CHECK(found1->classIdentifier == "MaterialVariants");
-  CHECK(found1->classDefinition.properties.size() == 1);
-  CHECK(found1->propertyIdentifier == "material_variants");
-  CHECK(
-      found1->propertyDefinition.description ==
+  CHECK_EQ(found1->classIdentifier, "MaterialVariants");
+  CHECK_EQ(found1->classDefinition.properties.size(), 1);
+  CHECK_EQ(found1->propertyIdentifier, "material_variants");
+  CHECK_EQ(
+      found1->propertyDefinition.description,
       "Names of material variants to be expected in the glTF assets");
   REQUIRE(found1->propertyValue.isArray());
 
   std::vector<std::string> variants =
       found1->propertyValue.getArrayOfStrings("");
-  REQUIRE(variants.size() == 4);
-  CHECK(variants[0] == "RGB");
-  CHECK(variants[1] == "RRR");
-  CHECK(variants[2] == "GGG");
-  CHECK(variants[3] == "BBB");
+  REQUIRE_EQ(variants.size(), 4);
+  CHECK_EQ(variants[0], "RGB");
+  CHECK_EQ(variants[1], "RRR");
+  CHECK_EQ(variants[2], "GGG");
+  CHECK_EQ(variants[3], "BBB");
 
   std::vector<std::vector<std::string>> variantsByLayer;
   for (const CesiumGltf::Layer& layer : pMetadata->layers) {
@@ -1350,7 +1323,7 @@ TEST_CASE("Allows access to material variants in an external schema") {
   Tileset tileset(tilesetExternals, "tileset-external-schema.json");
 
   // getMetadata returns nullptr before the root tile is loaded.
-  CHECK(tileset.getMetadata() == nullptr);
+  CHECK_EQ(tileset.getMetadata(), nullptr);
 
   bool wasCalled = false;
   tileset.loadMetadata().thenInMainThread(
@@ -1376,7 +1349,7 @@ TEST_CASE("Allows access to material variants in an external schema") {
 
         std::vector<std::string> variants =
             found1->propertyValue.getArrayOfStrings("");
-        REQUIRE(variants.size() == 4);
+        REQUIRE_EQ(variants.size(), 4);
         CHECK_EQ(variants[0], "RGB");
         CHECK_EQ(variants[1], "RRR");
         CHECK_EQ(variants[2], "GGG");
@@ -1406,8 +1379,8 @@ TEST_CASE("Allows access to material variants in an external schema") {
         CHECK_EQ(variantsByLayer, expected);
       });
 
-  CHECK(!wasCalled);
-  initializeTileset(tileset);
+  CHECK_FALSE(wasCalled);
+  initializeTileset(tileset, createRandomViewState());
   CHECK(wasCalled);
 }
 
@@ -1440,7 +1413,7 @@ TEST_CASE("Future from loadSchema rejects if schemaUri can't be loaded") {
   Tileset tileset(tilesetExternals, "tileset-external-schema.json");
 
   // getMetadata returns nullptr before the root tile is loaded.
-  CHECK(tileset.getMetadata() == nullptr);
+  CHECK_EQ(tileset.getMetadata(), nullptr);
 
   bool wasResolved = false;
   bool wasRejected = false;
@@ -1452,11 +1425,11 @@ TEST_CASE("Future from loadSchema rejects if schemaUri can't be loaded") {
         wasRejected = true;
       });
 
-  CHECK(!wasResolved);
-  CHECK(!wasRejected);
+  CHECK_FALSE(wasResolved);
+  CHECK_FALSE(wasRejected);
 
-  initializeTileset(tileset);
-  CHECK(!wasResolved);
+  initializeTileset(tileset, createRandomViewState());
+  CHECK_FALSE(wasResolved);
   CHECK(wasRejected);
 }
 
@@ -1556,30 +1529,31 @@ void runUnconditionallyRefinedTestCase(const TilesetOptions& options) {
 
   // On the first update, we should refine down to the grandchild tile, even
   // though no tiles are loaded yet.
-  initializeTileset(tileset);
+  initializeTileset(tileset, createRandomViewState());
   const Tile& child = tileset.getRootTile()->getChildren()[0];
   const Tile& grandchild = child.getChildren()[0];
 
   auto states = viewGroup.getTraversalState().slowlyGetCurrentStates();
 
-  CHECK(
-      states[tileset.getRootTile()].getResult() ==
+  CHECK_EQ(
+      states[tileset.getRootTile()].getResult(),
       TileSelectionState::Result::Refined);
-  CHECK(states[&child].getResult() == TileSelectionState::Result::Refined);
-  CHECK(
-      states[&grandchild].getResult() == TileSelectionState::Result::Rendered);
+  CHECK_EQ(states[&child].getResult(), TileSelectionState::Result::Refined);
+  CHECK_EQ(
+      states[&grandchild].getResult(),
+      TileSelectionState::Result::Rendered);
 
   // After the third update, the root and child tiles have been loaded, while
   // the grandchild has not. But the child is unconditionally refined, so we
   // can't render that one. Therefore the root tile should be rendered, after
   // the child and grandchild are kicked.
-  initializeTileset(tileset);
-  initializeTileset(tileset);
+  initializeTileset(tileset, createRandomViewState());
+  initializeTileset(tileset, createRandomViewState());
 
   states = viewGroup.getTraversalState().slowlyGetCurrentStates();
 
-  CHECK(
-      states[tileset.getRootTile()].getResult() ==
+  CHECK_EQ(
+      states[tileset.getRootTile()].getResult(),
       TileSelectionState::Result::Rendered);
   CHECK(states[&child].getResult() != TileSelectionState::Result::Rendered);
   CHECK(
@@ -1592,12 +1566,13 @@ void runUnconditionallyRefinedTestCase(const TilesetOptions& options) {
   result.contentKind = CesiumGltf::Model();
   pRawLoader->_grandchildPromise->resolve(std::move(result));
 
-  initializeTileset(tileset);
+  initializeTileset(tileset, createRandomViewState());
 
   states = viewGroup.getTraversalState().slowlyGetCurrentStates();
 
-  CHECK(
-      states[&grandchild].getResult() == TileSelectionState::Result::Rendered);
+  CHECK_EQ(
+      states[&grandchild].getResult(),
+      TileSelectionState::Result::Rendered);
 }
 
 } // namespace
@@ -1629,7 +1604,7 @@ TEST_CASE("Additive-refined tiles are added to the tilesFadingOut array") {
 
   // create tileset and call updateView() to give it a chance to load
   Tileset tileset(tilesetExternals, "tileset.json");
-  initializeTileset(tileset);
+  initializeTileset(tileset, createRandomViewState());
 
   // Load until complete
   ViewUpdateResult updateResult;
@@ -1643,7 +1618,7 @@ TEST_CASE("Additive-refined tiles are added to the tilesFadingOut array") {
   }
 
   // All three tiles (plus the tileset.json) should be rendered.
-  CHECK(updateResult.tilesToRenderThisFrame.size() == 4);
+  CHECK_EQ(updateResult.tilesToRenderThisFrame.size(), 4);
 
   // Zoom way out
   glm::dvec3 position =
@@ -1664,75 +1639,6 @@ TEST_CASE("Additive-refined tiles are added to the tilesFadingOut array") {
 
   // Only the root tile (plus the tileset.json) is visible now, and the other
   // two are fading out.
-  CHECK(updateResult.tilesToRenderThisFrame.size() == 2);
-  CHECK(updateResult.tilesFadingOut.size() == 2);
-}
-
-class FixedDepthDelegate
-    : public Cesium3DTilesSelection::ViewStateMeasureDelegate {
-public:
-  FixedDepthDelegate(uint32_t depthLimit)
-      : depthErrorMeasure(std::exp2(-int32_t(depthLimit))) {}
-  double
-  computeSelectionMeasure(const ViewState&, const Tile&, double, uint32_t depth)
-      const override {
-    return std::exp2(-int32_t(depth));
-  }
-  double depthErrorMeasure;
-};
-
-TEST_CASE("Test ErrorMeasureHandler") {
-  std::filesystem::path path = version1Dot1TestDataPath / "AdditiveThreeLevels";
-  std::vector<std::string> files{"tileset.json", "content.b3dm"};
-
-  std::shared_ptr<SimpleAssetAccessor> mockAssetAccessor =
-      std::make_shared<SimpleAssetAccessor>(
-          createMockCompletedRequests(path, files));
-  TilesetExternals tilesetExternals{
-      mockAssetAccessor,
-      std::make_shared<SimplePrepareRendererResource>(),
-      AsyncSystem(std::make_shared<SimpleTaskProcessor>()),
-      nullptr};
-
-  // Load until complete
-  BoundingRegion viewStateRegion(
-      GlobeRectangle(-1.4, .7, -1.2, .5),
-      0.0,
-      100.0,
-      Ellipsoid::WGS84);
-  auto loadTiles = [&](Tileset& tileset, ViewState& viewState) {
-    ViewUpdateResult updateResult;
-    do {
-      updateResult =
-          tileset.updateViewGroup(tileset.getDefaultViewGroup(), {viewState});
-      tilesetExternals.asyncSystem.dispatchMainThreadTasks();
-      tileset.loadTiles();
-    } while (tileset.getNumberOfTilesLoaded() == 0 ||
-             tileset.computeLoadProgress() < 100.0f);
-    return updateResult;
-  };
-  {
-    // create tileset and call updateView() to give it a chance to load
-    auto pFixedDepthDelegate = std::make_shared<FixedDepthDelegate>(0);
-    TilesetOptions options{};
-    options.maximumScreenSpaceError = pFixedDepthDelegate->depthErrorMeasure;
-
-    Tileset tileset(tilesetExternals, "tileset.json", options);
-    // create tileset and call updateView() to give it a chance to load
-    initializeTileset(tileset);
-    ViewState viewState{viewStateRegion, pFixedDepthDelegate};
-    ViewUpdateResult updateResult = loadTiles(tileset, viewState);
-    CHECK(updateResult.tilesToRenderThisFrame.size() == 2);
-  }
-  {
-    // create tileset and call updateView() to give it a chance to load
-    auto pFixedDepthDelegate = std::make_shared<FixedDepthDelegate>(1);
-    TilesetOptions options{};
-    options.maximumScreenSpaceError = pFixedDepthDelegate->depthErrorMeasure;
-    Tileset tileset(tilesetExternals, "tileset.json", options);
-    initializeTileset(tileset);
-    ViewState viewState{viewStateRegion, pFixedDepthDelegate};
-    ViewUpdateResult updateResult = loadTiles(tileset, viewState);
-    CHECK(updateResult.tilesToRenderThisFrame.size() == 3);
-  }
+  CHECK_EQ(updateResult.tilesToRenderThisFrame.size(), 2);
+  CHECK_EQ(updateResult.tilesFadingOut.size(), 2);
 }

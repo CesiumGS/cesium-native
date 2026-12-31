@@ -428,16 +428,14 @@ TEST_CASE("Test MetadataInterop") {
 
   SUBCASE("convertDictionaryOfProperties") {
     SUBCASE("converts each property") {
-      std::unordered_map<std::string, CesiumTilesetJson::Properties>
-          properties;
+      std::unordered_map<std::string, CesiumTilesetJson::Properties> properties;
       properties["Height"].minimum = 1.0;
       properties["Height"].maximum = 100.0;
       properties["Longitude"].minimum = -1.3;
       properties["Longitude"].maximum = -1.2;
 
       CesiumGltf::ClassStatistics result =
-          MetadataInterop::convertDictionaryOfProperties(
-              std::move(properties));
+          MetadataInterop::convertDictionaryOfProperties(std::move(properties));
 
       CHECK_FALSE(result.count);
       REQUIRE_EQ(result.properties.size(), 2);

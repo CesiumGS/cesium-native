@@ -339,7 +339,8 @@
         "node",
         "material",
         "glTF.3DTILES_tileset",
-        "content"
+        "content",
+        "layer"
       ]
     },
     {

@@ -14,6 +14,7 @@
 #include <CesiumGltf/ExtensionKhrImplicitShapesShape.h>
 #include <CesiumGltf/ExtensionModel3dTilesTileset.h>
 #include <CesiumGltf/FeatureIdTexture.h>
+#include <CesiumGltf/Layer.h>
 #include <CesiumGltf/Material.h>
 #include <CesiumGltf/MaterialNormalTextureInfo.h>
 #include <CesiumGltf/MaterialOcclusionTextureInfo.h>
@@ -225,6 +226,9 @@ void registerWriterExtensions(
   context.registerExtension<
       CesiumGltf::Content,
       Extension3dTilesHorizonOcclusionPointJsonWriter>();
+  context.registerExtension<
+      CesiumGltf::Layer,
+      ExtensionExtStructuralMetadataJsonWriter>();
   context.registerExtension<
       CesiumGltf::ExtensionExtVoxels,
       ExtensionExtVoxelsExtStructuralMetadataJsonWriter>();
