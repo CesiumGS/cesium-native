@@ -4,6 +4,7 @@
 
 #include <CesiumAsync/AsyncSystem.h>
 #include <CesiumAsync/IAssetAccessor.h>
+#include <CesiumAsync/SharedFuture.h>
 #include <CesiumGeospatial/CartographicPolygon.h>
 #include <CesiumGeospatial/Ellipsoid.h>
 #include <CesiumRasterOverlays/RasterOverlay.h>
@@ -91,7 +92,7 @@ public:
           parameters) const override;
 
 private:
-  CesiumAsync::Future<std::shared_ptr<CesiumVectorData::GeoJsonDocument>>
+  CesiumAsync::SharedFuture<std::shared_ptr<CesiumVectorData::GeoJsonDocument>>
       _documentFuture;
   GeoJsonDocumentRasterOverlayOptions _options;
 };
