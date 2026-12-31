@@ -117,7 +117,7 @@ public:
    * @brief Converts a @ref CesiumTilesetJson::Schema to a @ref
    * CesiumGltf::Schema.
    *
-   * @param buffer The @ref CesiumTilesetJson::Schema to convert.
+   * @param schema The @ref CesiumTilesetJson::Schema to convert.
    * @returns The converted schema.
    */
   static CesiumGltf::Schema convertSchema(CesiumTilesetJson::Schema&& schema);
@@ -126,7 +126,7 @@ public:
    * @brief Converts a @ref CesiumGltf::Schema to a @ref
    * CesiumTilesetJson::Schema.
    *
-   * @param buffer The @ref CesiumGltf::Schema to convert.
+   * @param schema The @ref CesiumGltf::Schema to convert.
    * @returns The converted schema.
    */
   static CesiumTilesetJson::Schema convertSchema(CesiumGltf::Schema&& schema);
@@ -157,7 +157,7 @@ public:
    * @brief Converts a @ref CesiumTilesetJson::Properties to a @ref
    * CesiumGltf::PropertyStatistics.
    *
-   * @param buffer The @ref CesiumTilesetJson::Properties to convert.
+   * @param properties The @ref CesiumTilesetJson::Properties to convert.
    * @returns The converted properties.
    */
   static CesiumGltf::PropertyStatistics
@@ -200,7 +200,7 @@ public:
    * @brief Converts a @ref CesiumTilesetJson::Statistics to a @ref
    * CesiumGltf::Statistics.
    *
-   * @param buffer The @ref CesiumTilesetJson::Statistics to convert.
+   * @param statistics The @ref CesiumTilesetJson::Statistics to convert.
    * @returns The converted statistics.
    */
   static CesiumGltf::Statistics
@@ -210,7 +210,7 @@ public:
    * @brief Converts a @ref CesiumGltf::Statistics to a @ref
    * CesiumTilesetJson::Statistics.
    *
-   * @param buffer The @ref CesiumGltf::Statistics to convert.
+   * @param statistics The @ref CesiumGltf::Statistics to convert.
    * @returns The converted statistics.
    */
   static CesiumTilesetJson::Statistics
@@ -244,7 +244,8 @@ public:
    * @brief Converts a @ref CesiumTilesetJson::GroupMetadata to a @ref
    * CesiumGltf::Layer.
    *
-   * @param layer The @ref CesiumTilesetJson::GroupMetadata to convert.
+   * @param groupMetadata The @ref CesiumTilesetJson::GroupMetadata to convert.
+   * @param groupName The name of the group, used as the name of the layer.
    * @returns The group metadata converted to a layer.
    */
   static CesiumGltf::Layer convertGroupMetadata(

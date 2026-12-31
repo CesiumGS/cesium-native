@@ -21,17 +21,19 @@ struct MetadataEntity;
 namespace Cesium3DTiles {
 
 /**
- * @brief Holds the details of a found property in a @ref MetadataEntity.
+ * @brief Holds the details of a found property in a @ref
+ * CesiumGltf::ExtensionExtStructuralMetadata.
  *
- * Because this structure holds _references_ to the original @ref Schema and
- * @ref MetadataEntity instances, it will be invalidated if either are
- * destroyed or modified. Continuing to access this result in that scenario will
- * result in undefined behavior.
+ * Because this structure holds _references_ to the original @ref
+ * CesiumGltf::Schema and
+ * @ref CesiumGltf::ExtensionExtStructuralMetadata instances, it will be
+ * invalidated if either are destroyed or modified. Continuing to access this
+ * result in that scenario will result in undefined behavior.
  */
 struct CESIUM3DTILES_API FoundMetadataProperty {
   /**
    * @brief A reference to the identifier of the class that contains the found
-   * property within the @ref Schema.
+   * property within the @ref CesiumGltf::Schema.
    */
   const std::string& classIdentifier;
 
@@ -43,19 +45,19 @@ struct CESIUM3DTILES_API FoundMetadataProperty {
 
   /**
    * @brief A reference to the identifier of the found property within the
-   * @ref Schema.
+   * @ref CesiumGltf::Schema.
    */
   const std::string& propertyIdentifier;
 
   /**
-   * @brief A reference to the @ref ClassProperty describing the found
-   * property within the @ref Schema.
+   * @brief A reference to the @ref CesiumGltf::ClassProperty describing the
+   * found property within the @ref CesiumGltf::Schema.
    */
   const CesiumGltf::ClassProperty& propertyDefinition;
 
   /**
    * @brief A reference to the value of the found property within the
-   * @ref MetadataEntity.
+   * @ref CesiumGltf::ExtensionExtStructuralMetadata.
    */
   const CesiumUtility::JsonValue& propertyValue;
 };

@@ -1,3 +1,5 @@
+#include "mergeExtensibleObjectProperties.h"
+
 #include <CesiumUtility/ExtensibleObject.h>
 
 #include <utility>

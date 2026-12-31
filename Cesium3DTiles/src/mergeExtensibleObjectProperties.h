@@ -1,6 +1,6 @@
-#include <CesiumUtility/ExtensibleObject.h>
+#pragma once
 
-#include <utility>
+#include <CesiumUtility/ExtensibleObject.h>
 
 namespace Cesium3DTiles {
 /**

@@ -14,7 +14,13 @@
 #include <CesiumTilesetJson/Properties.h>
 #include <CesiumTilesetJson/Schema.h>
 #include <CesiumTilesetJson/Statistics.h>
+#include <CesiumUtility/ErrorList.h>
+#include <CesiumUtility/JsonValue.h>
+#include <CesiumUtility/Result.h>
 
+#include <cstddef>
+#include <string>
+#include <unordered_map>
 #include <utility>
 
 namespace Cesium3DTiles {

@@ -5,6 +5,7 @@
 #include "ImplicitQuadtreeLoader.h"
 #include "logTileLoadResult.h"
 
+#include <Cesium3DTiles/Asset.h>
 #include <Cesium3DTiles/BoundingVolume.h>
 #include <Cesium3DTiles/FileFormat.h>
 #include <Cesium3DTiles/MetadataInterop.h>
@@ -69,6 +70,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <variant>

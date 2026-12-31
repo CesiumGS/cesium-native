@@ -26,8 +26,7 @@ class IAssetAccessor;
 namespace Cesium3DTiles {
 
 /**
- * @brief Holds the metadata associated with a @ref Tileset or an external
- * tileset.
+ * @brief Holds the metadata associated with a tileset.
  */
 class CESIUM3DTILES_API TilesetMetadata
     : public CesiumUtility::ExtensibleObject {
@@ -88,7 +87,7 @@ public:
   std::vector<std::string> extensionsRequired;
 
   /**
-   * @brief Asynchronously loads the @ref schema from the @ref schemaUri.
+   * @brief Asynchronously loads the @ref pSchema from the @ref schemaUri.
    * If the @ref schemaUri does not contain a value, this method does
    * nothing and returns an already-resolved future.
    *

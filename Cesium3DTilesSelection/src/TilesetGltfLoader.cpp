@@ -5,6 +5,7 @@
 #include "ImplicitQuadtreeLoader.h"
 #include "logTileLoadResult.h"
 
+#include <Cesium3DTiles/Asset.h>
 #include <Cesium3DTiles/BoundingVolume.h>
 #include <Cesium3DTiles/TileRefine.h>
 #include <Cesium3DTiles/TilesetMetadata.h>
@@ -31,7 +32,6 @@
 #include <CesiumGltf/ExtensionModel3dTilesLayers.h>
 #include <CesiumGltf/ExtensionModel3dTilesTileset.h>
 #include <CesiumGltf/ExtensionModelExtStructuralMetadata.h>
-#include <CesiumGltf/ExtensionNode3DTilesLayers.h>
 #include <CesiumGltf/ExtensionNode3dTilesTileset.h>
 #include <CesiumGltf/ExternalAsset.h>
 #include <CesiumGltf/File.h>
@@ -39,7 +39,6 @@
 #include <CesiumGltf/Schema.h>
 #include <CesiumGltfContent/GltfUtilities.h>
 #include <CesiumGltfReader/GltfReader.h>
-#include <CesiumTilesetJson/Asset.h>
 #include <CesiumUtility/Assert.h>
 #include <CesiumUtility/ErrorList.h>
 #include <CesiumUtility/IntrusivePointer.h>

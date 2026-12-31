@@ -10,6 +10,12 @@
   - `TilesetMetadata::asset` is now typed as an `Asset` struct that combines properties from 3D Tiles 1.0 to 2.0.
 - `CesiumTilesetJson::MetadataQuery` has moved to the `Cesium3DTiles` library, using `CesiumGltf::Schema` and `CesiumGltf::ExtensionExtStructuralMetadata` instead of `CesiumTilesetJson::Schema` and `CesiumTilesetJson::MetadataEntity` respectively.
 
+### v0.68.0 - 2027-01-04
+
+##### Additions :tada:
+
+- Added support for loading 3D Tiles 2.0 tilesets from Cesium ion.
+
 ##### Fixes :wrench:
 
 - Fixed a crash that occurred when the same `GeoJsonDocumentRasterOverlay` was attached to a tileset multiple times.

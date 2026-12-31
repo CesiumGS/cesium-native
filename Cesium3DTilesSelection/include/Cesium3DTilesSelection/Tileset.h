@@ -316,15 +316,15 @@ public:
   int64_t getTotalDataBytes() const noexcept;
 
   /**
-   * @brief Gets the @ref TilesetMetadata associated with the main or
-   * external tileset.json that contains a given tile. If the metadata is not
-   * yet loaded, this method returns nullptr.
+   * @brief Gets the @ref Cesium3DTiles::TilesetMetadata associated with the
+   * main or external tileset.json that contains a given tile. If the metadata
+   * is not yet loaded, this method returns nullptr.
    *
    * If this tileset's root tile is not yet available, this method returns
    * nullptr.
    *
-   * If the tileset has a @ref TilesetMetadata::schemaUri, it will not
-   * necessarily have been loaded yet.
+   * If the tileset has a @ref Cesium3DTiles::TilesetMetadata::schemaUri, it
+   * will not necessarily have been loaded yet.
    *
    * If the provided tile is not the root tile of a tileset.json, this method
    * walks up the @ref Tile::getParent chain until it finds the closest
@@ -347,8 +347,8 @@ public:
    * tileset.json.
    *
    * Before the returned future resolves, the root tile of this tileset will be
-   * loaded and the @ref TilesetMetadata::schemaUri will be loaded if one
-   * has been specified.
+   * loaded and the @ref Cesium3DTiles::TilesetMetadata::schemaUri will be
+   * loaded if one has been specified.
    *
    * If the tileset or `schemaUri` fail to load, the returned future will
    * reject.

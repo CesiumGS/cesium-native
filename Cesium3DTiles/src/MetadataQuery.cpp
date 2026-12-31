@@ -3,10 +3,6 @@
 #include <CesiumGltf/ClassProperty.h>
 #include <CesiumGltf/ExtensionExtStructuralMetadata.h>
 #include <CesiumGltf/Schema.h>
-#include <CesiumTilesetJson/Class.h>
-#include <CesiumTilesetJson/ClassProperty.h>
-#include <CesiumTilesetJson/MetadataEntity.h>
-#include <CesiumTilesetJson/Schema.h>
 
 #include <optional>
 #include <string>

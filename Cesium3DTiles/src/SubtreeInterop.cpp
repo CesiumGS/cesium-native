@@ -14,7 +14,6 @@
 #include <CesiumTilesetJson/Subtree.h>
 #include <CesiumUtility/Assert.h>
 #include <CesiumUtility/ErrorList.h>
-#include <CesiumUtility/ExtensibleObject.h>
 #include <CesiumUtility/Result.h>
 
 #include <bit>
